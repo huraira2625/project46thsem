@@ -14,7 +14,12 @@ from markupsafe import Markup
 # ==========================================
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "library-system-secret-key")
+secret_key = os.environ.get("SECRET_KEY")
+
+if not secret_key:
+    raise RuntimeError("SECRET_KEY environment variable is not set.")
+
+app.secret_key = secret_key
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
