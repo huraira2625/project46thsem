@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Dashboard{% endblock %}{% block content %}
+<div class="space-y-8"><div class="bg-gradient-to-r from-emerald-800 to-emerald-600 text-white p-8 rounded-2xl"><h1 class="text-3xl font-extrabold mb-2">Library Portal &amp; Inventory Dashboard</h1><p class="text-emerald-100">Track book catalog stock, manage library members, and monitor active checkouts and returns.</p></div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+{% for label,value,url in cards %}<div class="bg-white p-6 rounded-2xl shadow-sm border flex items-center justify-between"><div><p class="text-sm font-medium text-slate-500 uppercase">{{ label }}</p><p class="text-3xl font-bold mt-1">{{ value }}</p></div><a href="{{ url }}" class="p-3 bg-emerald-50 text-emerald-600 rounded-xl text-sm">Manage →</a></div>{% endfor %}
+</div></div>{% endblock %}
