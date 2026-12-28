@@ -1,2 +1,4 @@
-from app import app
-application = app
+import os
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "library_project.settings")
+from django.core.wsgi import get_wsgi_application
+application = get_wsgi_application()
