@@ -14,12 +14,15 @@ def db():
 
 def dashboard(request):
     with db() as conn:
-        counts = {
-            "books": conn.execute("SELECT COUNT(*) AS n FROM books").fetchone()["n"],
-            "members": conn.execute("SELECT COUNT(*) AS n FROM members").fetchone()["n"],
-            "loans": conn.execute("SELECT COUNT(*) AS n FROM transactions WHERE status='Borrowed'").fetchone()["n"],
-        }
-    return render(request, "dashboard.html", {"counts": counts})
+        books_count = conn.execute("SELECT COUNT(*) AS n FROM books").fetchone()["n"]
+        members_count = conn.execute("SELECT COUNT(*) AS n FROM members").fetchone()["n"]
+        loans_count = conn.execute("SELECT COUNT(*) AS n FROM transactions WHERE status='Borrowed'").fetchone()["n"]
+    cards = [
+        ("Book Catalog", books_count, "/books/"),
+        ("Library Members", members_count, "/members/"),
+        ("Active Loans", loans_count, "/transactions/"),
+    ]
+    return render(request, "dashboard.html", {"cards": cards})
 
 @require_http_methods(["GET", "POST"])
 def books(request):
@@ -40,7 +43,11 @@ def books(request):
         return redirect("books")
     with db() as conn:
         rows = conn.execute("SELECT * FROM books ORDER BY id DESC").fetchall()
-    return render(request, "books.html", {"books": rows})
+    return render(request, "books.html", {
+        "books": rows,
+        "fields": [("title","Book Title","text"),("author","Author Name","text"),("isbn","ISBN Number","text"),("copies","Number of Copies","number")],
+        "headers": ["Title","Author","ISBN","Total Copies","Availability"],
+    })
 
 @require_http_methods(["GET", "POST"])
 def members(request):
@@ -59,7 +66,10 @@ def members(request):
         return redirect("members")
     with db() as conn:
         rows = conn.execute("SELECT * FROM members ORDER BY id DESC").fetchall()
-    return render(request, "members.html", {"members": rows})
+    return render(request, "members.html", {
+        "members": rows,
+        "fields": [("name","Full Name","text"),("email","Email Address","email"),("phone","Phone Number","text")],
+    })
 
 @require_http_methods(["GET", "POST"])
 def transactions(request):
