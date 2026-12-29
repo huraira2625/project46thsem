@@ -1,6 +1,46 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% block title %}Library Management System{% endblock %}</title><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
-<nav class="bg-emerald-900 text-white shadow-md"><div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3"><a href="/" class="text-xl font-bold">📚 Library Management System</a><div class="space-x-2 text-sm"><a class="px-3 py-2 hover:bg-emerald-800 rounded" href="/">Dashboard</a><a class="px-3 py-2 hover:bg-emerald-800 rounded" href="/books/">Books</a><a class="px-3 py-2 hover:bg-emerald-800 rounded" href="/members/">Members</a><a class="px-3 py-2 hover:bg-emerald-800 rounded" href="/transactions/">Borrow &amp; Return</a></div></div></nav>
-<main class="flex-grow max-w-7xl w-full mx-auto px-4 py-8">{% if messages %}<div class="space-y-3 mb-6">{% for message in messages %}<div class="p-4 rounded-xl border text-sm {% if message.tags == 'success' %}bg-emerald-50 text-emerald-700 border-emerald-200{% else %}bg-red-50 text-red-700 border-red-200{% endif %}">{{ message }}</div>{% endfor %}</div>{% endif %}{% block content %}{% endblock %}</main>
-<footer class="bg-white border-t text-center py-4 text-sm text-slate-500">Library Management System &bull; Django &amp; Tailwind CSS</footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>{% block title %}Library Management System{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .surface { background: rgba(255,255,255,.92); border: 1px solid #e2e8f0; border-radius: 1.1rem; box-shadow: 0 8px 28px rgba(15,23,42,.045); }
+    .field { width:100%; border:1px solid #cbd5e1; border-radius:.7rem; padding:.7rem .85rem; background:#fff; color:#0f172a; outline:none; transition:border-color .15s,box-shadow .15s; }
+    .field:focus { border-color:#0d9488; box-shadow:0 0 0 3px rgba(13,148,136,.13); }
+    .btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; border-radius:.75rem; background:#0f766e; color:#fff; font-weight:600; padding:.75rem 1rem; transition:background .15s,transform .15s; }
+    .btn-primary:hover { background:#115e59; transform:translateY(-1px); }
+    .table-head { background:#f8fafc; color:#64748b; font-size:.7rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .table-cell { padding:1rem 1.1rem; border-top:1px solid #f1f5f9; vertical-align:middle; }
+    summary { list-style:none; } summary::-webkit-details-marker { display:none; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <span class="grid h-10 w-10 place-items-center rounded-xl bg-teal-800 text-xl text-white shadow-sm">▤</span>
+        <span><span class="block text-base font-bold tracking-tight text-slate-900">Northstar Library</span><span class="block text-xs text-slate-500">Management workspace</span></span>
+      </a>
+      <nav class="flex flex-wrap items-center gap-1 text-sm font-medium">
+        <a href="/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'dashboard' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Overview</a>
+        <a href="/books/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'books' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Books</a>
+        <a href="/members/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'members' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Members</a>
+        <a href="/transactions/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'transactions' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Loans & returns</a>
+      </nav>
+    </div>
+  </header>
+  <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 lg:py-10">
+    {% if messages %}<div class="mb-6 space-y-3" aria-live="polite">{% for message in messages %}
+      <div role="status" class="flex items-start gap-3 rounded-xl border px-4 py-3 text-sm {% if message.tags == 'success' %}border-teal-200 bg-teal-50 text-teal-900{% else %}border-rose-200 bg-rose-50 text-rose-800{% endif %}">
+        <span class="font-bold">{% if message.tags == 'success' %}✓{% else %}!{% endif %}</span><span>{{ message }}</span>
+      </div>
+    {% endfor %}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="mt-10 border-t border-slate-200 bg-white"><div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6"><span>Northstar Library · Management workspace</span><span>Built with Django · Connected to PostgreSQL</span></div></footer>
+</body>
+</html>
