@@ -54,6 +54,18 @@ TEMPLATES = [{
 WSGI_APPLICATION = "library_project.wsgi.application"
 DATABASES = {"default": dj_database_url.parse(DATABASE_URL, conn_max_age=0, ssl_require=True)}
 
+# Brevo SMTP delivers Django Allauth verification and password-reset emails.
+# Credentials are supplied only through Vercel environment variables.
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = "smtp-relay.brevo.com"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_USE_SSL = False
+EMAIL_HOST_USER = os.environ.get("BREVO_SMTP_LOGIN", "")
+EMAIL_HOST_PASSWORD = os.environ.get("BREVO_SMTP_KEY", "")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "")
+EMAIL_TIMEOUT = 15
+
 # Database-backed sessions are required: signed-cookie sessions are not suitable
 # for allauth because session contents are signed but not encrypted.
 SESSION_COOKIE_HTTPONLY = True
@@ -69,7 +81,7 @@ LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 
-# Keep public registration disabled until borrower-only role assignment is implemented.
+# New public registrations are assigned the borrower role by the account adapters.
 ACCOUNT_SIGNUP_ENABLED = True
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_ADAPTER = "library_app.adapters.LibraryAccountAdapter"
