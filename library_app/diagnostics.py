@@ -41,6 +41,34 @@ def migration_diagnostic(request):
     applied = executor.loader.applied_migrations
     plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
 
+    if request.GET.get("action") == "apply":
+        allowed_apps = {"contenttypes", "auth", "account", "admin", "sessions", "socialaccount"}
+        pending_apps = {migration.app_label for migration, backwards in plan}
+        if database != "neondb" or schema != "public" or not marker_present:
+            return JsonResponse({"detail": "Database safety check failed; no migrations applied."}, status=409)
+        if not {"books", "members", "transactions"}.issubset(tables):
+            return JsonResponse({"detail": "Expected library tables are missing; no migrations applied."}, status=409)
+        if not pending_apps.issubset(allowed_apps):
+            return JsonResponse({"detail": "Unexpected migration app detected; no migrations applied."}, status=409)
+
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        refreshed = MigrationExecutor(connection)
+        return JsonResponse(
+            {
+                "status": "migrations_applied",
+                "database": database,
+                "schema": schema,
+                "applied_migration_count": len(refreshed.loader.applied_migrations),
+                "pending_migrations": [
+                    {"app": migration.app_label, "name": migration.name}
+                    for migration, backwards in refreshed.migration_plan(refreshed.loader.graph.leaf_nodes())
+                ],
+                "custom_tables": custom_tables,
+                "preview_test_book_present": marker_present,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     return JsonResponse(
         {
             "database": database,
