@@ -27,6 +27,22 @@ def dashboard(request):
 @require_http_methods(["GET", "POST"])
 def books(request):
     if request.method == "POST":
+        if request.POST.get("action") == "delete":
+            book_id = request.POST.get("book_id")
+            try:
+                with db() as conn:
+                    linked = conn.execute(
+                        "SELECT EXISTS(SELECT 1 FROM transactions WHERE book_id=%s) AS linked",
+                        (book_id,),
+                    ).fetchone()["linked"]
+                    if linked:
+                        messages.error(request, "This book has transaction history and cannot be deleted.")
+                    else:
+                        conn.execute("DELETE FROM books WHERE id=%s", (book_id,))
+                        messages.success(request, "Book deleted successfully.")
+            except psycopg.Error:
+                messages.error(request, "The book could not be deleted. Please try again.")
+            return redirect("books")
         title, author = request.POST.get("title", "").strip(), request.POST.get("author", "").strip()
         isbn, copies_text = request.POST.get("isbn", "").strip(), request.POST.get("copies", "1")
         try:
