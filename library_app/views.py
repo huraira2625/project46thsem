@@ -27,6 +27,36 @@ def dashboard(request):
 @require_http_methods(["GET", "POST"])
 def books(request):
     if request.method == "POST":
+        if request.POST.get("action") == "update":
+            book_id = request.POST.get("book_id")
+            title = request.POST.get("title", "").strip()
+            author = request.POST.get("author", "").strip()
+            isbn = request.POST.get("isbn", "").strip()
+            try:
+                copies = int(request.POST.get("copies", ""))
+                if not title or not author or not isbn or copies < 1:
+                    raise ValueError
+                with db() as conn:
+                    active = conn.execute(
+                        "SELECT COUNT(*) AS n FROM transactions WHERE book_id=%s AND status='Borrowed'",
+                        (book_id,),
+                    ).fetchone()["n"]
+                    if copies < active:
+                        messages.error(request, f"Total copies cannot be less than the {active} copies currently borrowed.")
+                    else:
+                        conn.execute(
+                            """UPDATE books SET title=%s, author=%s, isbn=%s,
+                               total_copies=%s, available_copies=%s WHERE id=%s""",
+                            (title, author, isbn, copies, copies - active, book_id),
+                        )
+                        messages.success(request, "Book details updated successfully.")
+            except ValueError:
+                messages.error(request, "Enter valid book details and at least 1 total copy.")
+            except psycopg.IntegrityError:
+                messages.error(request, "That ISBN is already used by another book.")
+            except psycopg.Error:
+                messages.error(request, "The book could not be updated. Please try again.")
+            return redirect("books")
         if request.POST.get("action") == "delete":
             book_id = request.POST.get("book_id")
             try:
