@@ -70,8 +70,10 @@ LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 
 # Keep public registration disabled until borrower-only role assignment is implemented.
-ACCOUNT_SIGNUP_ENABLED = False
+ACCOUNT_SIGNUP_ENABLED = True
 ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_ADAPTER = "library_app.adapters.LibraryAccountAdapter"
+SOCIALACCOUNT_ADAPTER = "library_app.adapters.LibrarySocialAccountAdapter"
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 
 LANGUAGE_CODE = "en-us"
