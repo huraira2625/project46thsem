@@ -98,23 +98,70 @@ def books(request):
 @require_http_methods(["GET", "POST"])
 def members(request):
     if request.method == "POST":
-        name, email = request.POST.get("name", "").strip(), request.POST.get("email", "").strip().lower()
-        phone, kind = request.POST.get("phone", "").strip(), request.POST.get("membership_type", "Student")
-        if not name or not email or not phone:
+        action = request.POST.get("action", "create")
+        if action == "update":
+            member_id = request.POST.get("member_id")
+            name = request.POST.get("name", "").strip()
+            email = request.POST.get("email", "").strip().lower()
+            phone = request.POST.get("phone", "").strip()
+            kind = request.POST.get("membership_type", "Student")
+            if not name or not email or not phone or kind not in {"Student", "Faculty", "Researcher"}:
+                messages.error(request, "Enter valid details for every member field.")
+                return redirect("members")
+            try:
+                with db() as conn:
+                    conn.execute(
+                        """UPDATE members SET name=%s, email=%s, phone=%s,
+                           membership_type=%s WHERE id=%s""",
+                        (name, email, phone, kind, member_id),
+                    )
+                messages.success(request, "Member details updated successfully.")
+            except psycopg.IntegrityError:
+                messages.error(request, "That email address is already registered to another member.")
+            except psycopg.Error:
+                messages.error(request, "The member could not be updated. Please try again.")
+            return redirect("members")
+        if action == "delete":
+            member_id = request.POST.get("member_id")
+            try:
+                with db() as conn:
+                    linked = conn.execute(
+                        "SELECT EXISTS(SELECT 1 FROM transactions WHERE member_id=%s) AS linked",
+                        (member_id,),
+                    ).fetchone()["linked"]
+                    if linked:
+                        messages.error(request, "This member has transaction history and cannot be deleted.")
+                    else:
+                        conn.execute("DELETE FROM members WHERE id=%s", (member_id,))
+                        messages.success(request, "Member deleted successfully.")
+            except psycopg.Error:
+                messages.error(request, "The member could not be deleted. Please try again.")
+            return redirect("members")
+
+        name = request.POST.get("name", "").strip()
+        email = request.POST.get("email", "").strip().lower()
+        phone = request.POST.get("phone", "").strip()
+        kind = request.POST.get("membership_type", "Student")
+        if not name or not email or not phone or kind not in {"Student", "Faculty", "Researcher"}:
             messages.error(request, "All member fields are required.")
         else:
             try:
                 with db() as conn:
-                    conn.execute("INSERT INTO members (name,email,phone,membership_type) VALUES (%s,%s,%s,%s)", (name,email,phone,kind))
+                    conn.execute(
+                        "INSERT INTO members (name,email,phone,membership_type) VALUES (%s,%s,%s,%s)",
+                        (name, email, phone, kind),
+                    )
                 messages.success(request, "Member registered successfully!")
             except psycopg.IntegrityError:
                 messages.error(request, "That email address is already registered.")
+            except psycopg.Error:
+                messages.error(request, "The member could not be registered. Please try again.")
         return redirect("members")
     with db() as conn:
         rows = conn.execute("SELECT * FROM members ORDER BY id DESC").fetchall()
     return render(request, "members.html", {
         "members": rows,
-        "fields": [("name","Full Name","text"),("email","Email Address","email"),("phone","Phone Number","text")],
+        "fields": [("name", "Full Name", "text"), ("email", "Email Address", "email"), ("phone", "Phone Number", "text")],
     })
 
 @require_http_methods(["GET", "POST"])
