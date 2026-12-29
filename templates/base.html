@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0f172a">
-  <title>{% block title %}Library Management System{% endblock %}</title>
+  <title>{% block title %}Gawsia Public Library{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root { color-scheme: light; }
@@ -23,7 +23,7 @@
     <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
       <a href="/" class="flex items-center gap-3">
         <span class="grid h-10 w-10 place-items-center rounded-xl bg-teal-800 text-xl text-white shadow-sm">▤</span>
-        <span><span class="block text-base font-bold tracking-tight text-slate-900">Northstar Library</span><span class="block text-xs text-slate-500">Management workspace</span></span>
+        <span><span class="block text-base font-bold tracking-tight text-slate-900">Gawsia Public Library</span><span class="block text-xs text-slate-500">Library management workspace</span></span>
       </a>
       <nav class="flex flex-wrap items-center gap-1 text-sm font-medium">
         <a href="/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'dashboard' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Overview</a>
@@ -41,6 +41,6 @@
     {% endfor %}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="mt-10 border-t border-slate-200 bg-white"><div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6"><span>Northstar Library · Management workspace</span><span>Built with Django · Connected to PostgreSQL</span></div></footer>
+  <footer class="mt-10 border-t border-slate-200 bg-white"><div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6"><span>Gawsia Public Library · Library management workspace</span><span>Built with Django · Connected to PostgreSQL</span></div></footer>
 </body>
 </html>
