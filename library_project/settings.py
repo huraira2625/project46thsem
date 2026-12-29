@@ -63,7 +63,7 @@ EMAIL_USE_TLS = True
 EMAIL_USE_SSL = False
 EMAIL_HOST_USER = os.environ.get("BREVO_SMTP_LOGIN", "")
 EMAIL_HOST_PASSWORD = os.environ.get("BREVO_SMTP_KEY", "")
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or "hurairaab@gmail.com"
 EMAIL_TIMEOUT = 15
 
 # Database-backed sessions are required: signed-cookie sessions are not suitable
