@@ -1,5 +1,28 @@
-{% extends "base.html" %}{% block title %}Dashboard{% endblock %}{% block content %}
-<div class="space-y-8"><div class="bg-gradient-to-r from-emerald-800 to-emerald-600 text-white p-8 rounded-2xl"><h1 class="text-3xl font-extrabold mb-2">Library Portal &amp; Inventory Dashboard</h1><p class="text-emerald-100">Track book catalog stock, manage library members, and monitor active checkouts and returns.</p></div>
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-{% for label,value,url in cards %}<div class="bg-white p-6 rounded-2xl shadow-sm border flex items-center justify-between"><div><p class="text-sm font-medium text-slate-500 uppercase">{{ label }}</p><p class="text-3xl font-bold mt-1">{{ value }}</p></div><a href="{{ url }}" class="p-3 bg-emerald-50 text-emerald-600 rounded-xl text-sm">Manage →</a></div>{% endfor %}
-</div></div>{% endblock %}
+{% extends "base.html" %}{% block title %}Overview · Northstar Library{% endblock %}{% block content %}
+<div class="space-y-8">
+  <section class="relative overflow-hidden rounded-3xl bg-slate-900 px-6 py-8 text-white shadow-lg sm:px-9 sm:py-10">
+    <div class="pointer-events-none absolute -right-10 -top-20 h-72 w-72 rounded-full bg-teal-500/20 blur-3xl"></div>
+    <div class="relative max-w-2xl">
+      <p class="mb-3 text-xs font-bold uppercase tracking-[.2em] text-teal-300">Library operations</p>
+      <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">A clearer view of your library.</h1>
+      <p class="mt-3 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">Manage your collection, keep member records up to date, and follow every checkout from one place.</p>
+      <div class="mt-6 flex flex-wrap gap-3"><a href="/books/" class="btn-primary bg-teal-600 hover:bg-teal-500">Manage collection <span aria-hidden="true">→</span></a><a href="/transactions/" class="rounded-xl border border-white/20 px-4 py-3 text-sm font-semibold text-white hover:bg-white/10">View loan activity</a></div>
+    </div>
+  </section>
+  <section>
+    <div class="mb-4 flex items-end justify-between gap-4"><div><p class="text-xs font-bold uppercase tracking-widest text-slate-500">At a glance</p><h2 class="mt-1 text-xl font-bold text-slate-900">Library overview</h2></div><span class="text-xs text-slate-500">Live database totals</span></div>
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {% for label,value,url in cards %}
+      <article class="surface p-5 sm:p-6">
+        <div class="flex items-center justify-between"><p class="text-sm font-medium text-slate-500">{{ label }}</p><span class="grid h-10 w-10 place-items-center rounded-xl bg-teal-50 text-lg text-teal-800">{% if forloop.counter == 1 %}▤{% elif forloop.counter == 2 %}♙{% else %}↗{% endif %}</span></div>
+        <div class="mt-4 flex items-end justify-between"><p class="text-4xl font-bold tracking-tight text-slate-900">{{ value }}</p><a href="{{ url }}" class="text-sm font-semibold text-teal-800 hover:text-teal-600">Open section →</a></div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="grid gap-4 md:grid-cols-3">
+    <a href="/books/" class="surface group p-5 transition hover:-translate-y-0.5 hover:shadow-md"><p class="text-sm font-bold text-slate-900">Catalogue management</p><p class="mt-1 text-sm leading-5 text-slate-500">Add titles, adjust copy counts, and maintain book details.</p><span class="mt-4 inline-block text-sm font-semibold text-teal-800">Go to books →</span></a>
+    <a href="/members/" class="surface group p-5 transition hover:-translate-y-0.5 hover:shadow-md"><p class="text-sm font-bold text-slate-900">Member directory</p><p class="mt-1 text-sm leading-5 text-slate-500">Register members and keep contact information current.</p><span class="mt-4 inline-block text-sm font-semibold text-teal-800">Go to members →</span></a>
+    <a href="/transactions/" class="surface group p-5 transition hover:-translate-y-0.5 hover:shadow-md"><p class="text-sm font-bold text-slate-900">Circulation desk</p><p class="mt-1 text-sm leading-5 text-slate-500">Check out available books and record completed returns.</p><span class="mt-4 inline-block text-sm font-semibold text-teal-800">Manage loans →</span></a>
+  </section>
+</div>{% endblock %}
