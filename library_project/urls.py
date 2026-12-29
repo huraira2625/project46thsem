@@ -1,7 +1,9 @@
+from django.contrib import admin
 from django.urls import include, path
 from library_app import views
 
 urlpatterns = [
+    path("admin/", admin.site.urls),
     path("accounts/", include("allauth.urls")),
     path("", views.dashboard, name="dashboard"),
     path("books/", views.books, name="books"),
