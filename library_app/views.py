@@ -1,10 +1,30 @@
 import os
 from datetime import date
+from functools import wraps
 import psycopg
 from psycopg.rows import dict_row
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
+
+def is_library_staff(user):
+    """Only explicitly assigned librarians and superadmins may manage records."""
+    return user.is_authenticated and (
+        user.is_superuser or user.groups.filter(name__in=("superadmin", "librarian")).exists()
+    )
+
+
+def staff_required(view_func):
+    @wraps(view_func)
+    @login_required
+    def wrapped(request, *args, **kwargs):
+        if not is_library_staff(request.user):
+            return HttpResponseForbidden("You do not have permission to access this page.")
+        return view_func(request, *args, **kwargs)
+    return wrapped
+
 
 def db():
     url = os.environ.get("DATABASE_URL")
@@ -12,6 +32,7 @@ def db():
         raise RuntimeError("DATABASE_URL environment variable is not set.")
     return psycopg.connect(url, row_factory=dict_row)
 
+@login_required
 def dashboard(request):
     with db() as conn:
         books_count = conn.execute("SELECT COUNT(*) AS n FROM books").fetchone()["n"]
@@ -24,9 +45,12 @@ def dashboard(request):
     ]
     return render(request, "dashboard.html", {"cards": cards})
 
+@login_required
 @require_http_methods(["GET", "POST"])
 def books(request):
     if request.method == "POST":
+        if not is_library_staff(request.user):
+            return HttpResponseForbidden("Only librarians can modify the catalogue.")
         if request.POST.get("action") == "update":
             book_id = request.POST.get("book_id")
             title = request.POST.get("title", "").strip()
@@ -95,6 +119,7 @@ def books(request):
         "headers": ["Title","Author","ISBN","Total Copies","Availability"],
     })
 
+@staff_required
 @require_http_methods(["GET", "POST"])
 def members(request):
     if request.method == "POST":
@@ -164,6 +189,7 @@ def members(request):
         "fields": [("name", "Full Name", "text"), ("email", "Email Address", "email"), ("phone", "Phone Number", "text")],
     })
 
+@staff_required
 @require_http_methods(["GET", "POST"])
 def transactions(request):
     if request.method == "POST":
