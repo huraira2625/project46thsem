@@ -11,3 +11,13 @@ def social_login_availability(request):
             "github": bool(os.environ.get("GITHUB_CLIENT_ID") and os.environ.get("GITHUB_CLIENT_SECRET")),
         }
     }
+
+
+def library_access(request):
+    """Expose staff-only navigation without granting permissions in templates."""
+    user = request.user
+    staff = user.is_authenticated and (
+        user.is_superuser or user.is_staff
+        or user.groups.filter(name__in=("superadmin", "librarian")).exists()
+    )
+    return {"has_library_staff_access": staff}
