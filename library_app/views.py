@@ -1,5 +1,5 @@
 import os
-from datetime import date
+from datetime import timedelta
 from functools import wraps
 import psycopg
 from psycopg.rows import dict_row
@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
+from django.utils import timezone
 
 def is_library_staff(user):
     """Only explicitly assigned librarians and superadmins may manage records."""
@@ -109,8 +110,11 @@ def books(request):
             try:
                 with db() as conn:
                     linked = conn.execute(
-                        "SELECT EXISTS(SELECT 1 FROM transactions WHERE book_id=%s) AS linked",
-                        (book_id,),
+                        """SELECT (
+                            EXISTS(SELECT 1 FROM transactions WHERE book_id=%s)
+                            OR EXISTS(SELECT 1 FROM borrow_requests WHERE book_id=%s)
+                        ) AS linked""",
+                        (book_id, book_id),
                     ).fetchone()["linked"]
                     if linked:
                         messages.error(request, "This book has transaction history and cannot be deleted.")
@@ -142,6 +146,44 @@ def books(request):
         "fields": [("title","Book Title","text"),("author","Author Name","text"),("isbn","ISBN Number","text"),("copies","Number of Copies","number")],
         "headers": ["Title","Author","ISBN","Total Copies","Availability"],
     })
+
+
+@login_required
+@require_http_methods(["POST"])
+def request_book(request, book_id):
+    """Create a pending borrowing request for the signed-in member."""
+    try:
+        with db() as conn:
+            with conn.transaction():
+                book = conn.execute(
+                    "SELECT id, title, available_copies FROM books WHERE id=%s FOR UPDATE",
+                    (book_id,),
+                ).fetchone()
+                if not book:
+                    messages.error(request, "That book could not be found.")
+                elif book["available_copies"] < 1:
+                    messages.error(request, "This book is currently unavailable.")
+                else:
+                    duplicate = conn.execute(
+                        """SELECT EXISTS(
+                            SELECT 1 FROM borrow_requests br
+                            LEFT JOIN transactions t ON t.id=br.transaction_id
+                            WHERE br.user_id=%s AND br.book_id=%s
+                              AND (br.status='Pending' OR (br.status='Approved' AND t.status='Borrowed'))
+                        ) AS already_requested""",
+                        (request.user.id, book_id),
+                    ).fetchone()["already_requested"]
+                    if duplicate:
+                        messages.info(request, "You already have a pending request or active loan for this book.")
+                    else:
+                        conn.execute(
+                            "INSERT INTO borrow_requests (user_id, book_id, status) VALUES (%s, %s, 'Pending')",
+                            (request.user.id, book_id),
+                        )
+                        messages.success(request, "Your borrowing request has been sent to the library.")
+    except psycopg.Error:
+        messages.error(request, "We could not submit your request. Please try again.")
+    return redirect("books")
 
 @staff_required
 @require_http_methods(["GET", "POST"])
@@ -221,7 +263,76 @@ def transactions(request):
         try:
             with db() as conn:
                 with conn.transaction():
-                    if action == "borrow":
+                    if action == "approve_request":
+                        request_id = request.POST.get("request_id")
+                        borrowing_request = conn.execute(
+                            """SELECT id, user_id, book_id FROM borrow_requests
+                               WHERE id=%s AND status='Pending' FOR UPDATE""",
+                            (request_id,),
+                        ).fetchone()
+                        if not borrowing_request:
+                            messages.error(request, "That request is no longer pending.")
+                        else:
+                            book = conn.execute(
+                                "SELECT id, available_copies FROM books WHERE id=%s FOR UPDATE",
+                                (borrowing_request["book_id"],),
+                            ).fetchone()
+                            if not book or book["available_copies"] < 1:
+                                messages.error(request, "No copies are currently available. The request remains pending.")
+                            else:
+                                borrower = conn.execute(
+                                    "SELECT email, first_name, last_name FROM auth_user WHERE id=%s",
+                                    (borrowing_request["user_id"],),
+                                ).fetchone()
+                                if not borrower:
+                                    messages.error(request, "The member account could not be found.")
+                                else:
+                                    member_name = " ".join(
+                                        part for part in (borrower["first_name"], borrower["last_name"]) if part
+                                    ) or borrower["email"].split("@")[0]
+                                    conn.execute(
+                                        """INSERT INTO members (name, email, phone, membership_type)
+                                           VALUES (%s, %s, %s, %s)
+                                           ON CONFLICT (email) DO NOTHING""",
+                                        (member_name, borrower["email"], "", "Student"),
+                                    )
+                                    member = conn.execute(
+                                        "SELECT id FROM members WHERE email=%s",
+                                        (borrower["email"],),
+                                    ).fetchone()
+                                    today = timezone.localdate()
+                                    due = today + timedelta(days=14)
+                                    loan = conn.execute(
+                                        """INSERT INTO transactions
+                                           (book_id, member_id, borrow_date, due_date, status)
+                                           VALUES (%s, %s, %s, %s, 'Borrowed') RETURNING id""",
+                                        (book["id"], member["id"], today.isoformat(), due),
+                                    ).fetchone()
+                                    conn.execute(
+                                        "UPDATE books SET available_copies=available_copies-1 WHERE id=%s",
+                                        (book["id"],),
+                                    )
+                                    conn.execute(
+                                        """UPDATE borrow_requests
+                                           SET status='Approved', reviewed_at=NOW(),
+                                               reviewed_by=%s, transaction_id=%s
+                                           WHERE id=%s""",
+                                        (request.user.id, loan["id"], request_id),
+                                    )
+                                    messages.success(request, f"Request approved. Return due by {due:%B %d, %Y}.")
+                    elif action == "reject_request":
+                        request_id = request.POST.get("request_id")
+                        updated = conn.execute(
+                            """UPDATE borrow_requests
+                               SET status='Rejected', reviewed_at=NOW(), reviewed_by=%s
+                               WHERE id=%s AND status='Pending' RETURNING id""",
+                            (request.user.id, request_id),
+                        ).fetchone()
+                        if updated:
+                            messages.success(request, "Borrowing request rejected.")
+                        else:
+                            messages.error(request, "That request is no longer pending.")
+                    elif action == "borrow":
                         book_id, member_id = request.POST.get("book_id"), request.POST.get("member_id")
                         if not book_id or not member_id:
                             messages.error(request, "Please select both a book and a member.")
@@ -234,7 +345,14 @@ def transactions(request):
                                 messages.error(request, "That book is currently out of stock.")
                             else:
                                 conn.execute("UPDATE books SET available_copies=available_copies-1 WHERE id=%s AND available_copies>0", (book_id,))
-                                conn.execute("INSERT INTO transactions (book_id,member_id,borrow_date,status) VALUES (%s,%s,%s,%s)", (book_id,member_id,str(date.today()),"Borrowed"))
+                                today = timezone.localdate()
+                                due = today + timedelta(days=14)
+                                conn.execute(
+                                    """INSERT INTO transactions
+                                       (book_id, member_id, borrow_date, due_date, status)
+                                       VALUES (%s, %s, %s, %s, 'Borrowed')""",
+                                    (book_id, member_id, today.isoformat(), due),
+                                )
                                 messages.success(request, "Book checked out successfully!")
                     elif action == "return":
                         txn_id = request.POST.get("transaction_id")
@@ -251,20 +369,47 @@ def transactions(request):
     with db() as conn:
         available = conn.execute("SELECT id,title,available_copies FROM books WHERE available_copies>0 ORDER BY title").fetchall()
         member_rows = conn.execute("SELECT id,name,email FROM members ORDER BY name").fetchall()
-        loans = conn.execute("""SELECT t.id,b.title,m.name,t.borrow_date,t.return_date,t.status
+        loans = conn.execute("""SELECT t.id,b.title,m.name,t.borrow_date,t.due_date,t.return_date,t.status
             FROM transactions t JOIN books b ON t.book_id=b.id JOIN members m ON t.member_id=m.id
             ORDER BY t.id DESC""").fetchall()
-    return render(request, "transactions.html", {"books": available, "members": member_rows, "transactions": loans})
+        pending_requests = conn.execute(
+            """SELECT br.id, br.requested_at, b.title, u.email,
+                      COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS member_name
+               FROM borrow_requests br
+               JOIN books b ON b.id=br.book_id
+               JOIN auth_user u ON u.id=br.user_id
+               WHERE br.status='Pending'
+               ORDER BY br.requested_at ASC"""
+        ).fetchall()
+    return render(request, "transactions.html", {
+        "books": available, "members": member_rows, "transactions": loans,
+        "pending_requests": pending_requests,
+    })
 
 
 @login_required
 def my_account(request):
-    """Show the signed-in user's account details and role-aware shortcuts."""
+    """Show account details and this member's borrowing activity."""
     user = request.user
     if user.is_superuser:
         role = "Super administrator"
-    elif user.groups.filter(name="librarian").exists() or user.is_staff:
-        role = "Administrator / librarian"
+    elif is_library_staff(user):
+        role = "Librarian"
     else:
         role = "Library member"
-    return render(request, "my_account.html", {"account_role": role})
+    with db() as conn:
+        borrowing_activity = conn.execute(
+            """SELECT br.id, br.status AS request_status, br.requested_at,
+                      b.title, t.borrow_date, t.due_date, t.return_date,
+                      t.status AS loan_status
+               FROM borrow_requests br
+               JOIN books b ON b.id=br.book_id
+               LEFT JOIN transactions t ON t.id=br.transaction_id
+               WHERE br.user_id=%s
+               ORDER BY br.requested_at DESC""",
+            (user.id,),
+        ).fetchall()
+    return render(request, "my_account.html", {
+        "account_role": role,
+        "borrowing_activity": borrowing_activity,
+    })
