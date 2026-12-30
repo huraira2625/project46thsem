@@ -54,7 +54,7 @@ def home(request):
     return render(request, "home.html", {"books": rows, "query": query, "totals": totals})
 
 
-@login_required
+@staff_required
 def dashboard(request):
     with db() as conn:
         books_count = conn.execute("SELECT COUNT(*) AS n FROM books").fetchone()["n"]
