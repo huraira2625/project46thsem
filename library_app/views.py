@@ -306,7 +306,7 @@ def transactions(request):
                                         """INSERT INTO transactions
                                            (book_id, member_id, borrow_date, due_date, status)
                                            VALUES (%s, %s, %s, %s, 'Borrowed') RETURNING id""",
-                                        (book["id"], member["id"], today, due),
+                                        (book["id"], member["id"], today.isoformat(), due),
                                     ).fetchone()
                                     conn.execute(
                                         "UPDATE books SET available_copies=available_copies-1 WHERE id=%s",
@@ -351,7 +351,7 @@ def transactions(request):
                                     """INSERT INTO transactions
                                        (book_id, member_id, borrow_date, due_date, status)
                                        VALUES (%s, %s, %s, %s, 'Borrowed')""",
-                                    (book_id, member_id, today, due),
+                                    (book_id, member_id, today.isoformat(), due),
                                 )
                                 messages.success(request, "Book checked out successfully!")
                     elif action == "return":
