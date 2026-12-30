@@ -16,13 +16,13 @@ class Migration(migrations.Migration):
                 CREATE TABLE IF NOT EXISTS borrow_requests (
                     id BIGSERIAL PRIMARY KEY,
                     user_id BIGINT NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE,
-                    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+                    book_id BIGINT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
                     status VARCHAR(20) NOT NULL DEFAULT 'Pending'
                         CHECK (status IN ('Pending', 'Approved', 'Rejected')),
                     requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     reviewed_at TIMESTAMPTZ NULL,
                     reviewed_by BIGINT NULL REFERENCES auth_user(id) ON DELETE SET NULL,
-                    transaction_id INTEGER NULL REFERENCES transactions(id) ON DELETE SET NULL,
+                    transaction_id BIGINT NULL REFERENCES transactions(id) ON DELETE SET NULL,
                     CONSTRAINT borrow_requests_transaction_unique UNIQUE (transaction_id)
                 );
 
