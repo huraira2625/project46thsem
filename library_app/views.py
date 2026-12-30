@@ -32,6 +32,28 @@ def db():
         raise RuntimeError("DATABASE_URL environment variable is not set.")
     return psycopg.connect(url, row_factory=dict_row)
 
+def home(request):
+    """Public library homepage: browse the collection without signing in."""
+    query = request.GET.get("q", "").strip()
+    with db() as conn:
+        if query:
+            rows = conn.execute(
+                """SELECT id,title,author,isbn,total_copies,available_copies
+                   FROM books WHERE title ILIKE %s OR author ILIKE %s OR isbn ILIKE %s
+                   ORDER BY title LIMIT 60""",
+                (f"%{query}%", f"%{query}%", f"%{query}%"),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT id,title,author,isbn,total_copies,available_copies
+                   FROM books ORDER BY title LIMIT 12"""
+            ).fetchall()
+        totals = conn.execute(
+            "SELECT COUNT(*) AS titles, COALESCE(SUM(available_copies),0) AS available FROM books"
+        ).fetchone()
+    return render(request, "home.html", {"books": rows, "query": query, "totals": totals})
+
+
 @login_required
 def dashboard(request):
     with db() as conn:
@@ -45,10 +67,11 @@ def dashboard(request):
     ]
     return render(request, "dashboard.html", {"cards": cards})
 
-@login_required
 @require_http_methods(["GET", "POST"])
 def books(request):
     if request.method == "POST":
+        if not request.user.is_authenticated:
+            return redirect("/accounts/login/?next=/books/")
         if not is_library_staff(request.user):
             return HttpResponseForbidden("Only librarians can modify the catalogue.")
         if request.POST.get("action") == "update":
@@ -115,6 +138,7 @@ def books(request):
         rows = conn.execute("SELECT * FROM books ORDER BY id DESC").fetchall()
     return render(request, "books.html", {
         "books": rows,
+        "can_manage": is_library_staff(request.user),
         "fields": [("title","Book Title","text"),("author","Author Name","text"),("isbn","ISBN Number","text"),("copies","Number of Copies","number")],
         "headers": ["Title","Author","ISBN","Total Copies","Availability"],
     })
@@ -231,3 +255,16 @@ def transactions(request):
             FROM transactions t JOIN books b ON t.book_id=b.id JOIN members m ON t.member_id=m.id
             ORDER BY t.id DESC""").fetchall()
     return render(request, "transactions.html", {"books": available, "members": member_rows, "transactions": loans})
+
+
+@login_required
+def my_account(request):
+    """Show the signed-in user's account details and role-aware shortcuts."""
+    user = request.user
+    if user.is_superuser:
+        role = "Super administrator"
+    elif user.groups.filter(name="librarian").exists() or user.is_staff:
+        role = "Administrator / librarian"
+    else:
+        role = "Library member"
+    return render(request, "my_account.html", {"account_role": role})

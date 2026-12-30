@@ -18,25 +18,29 @@
     summary { list-style:none; } summary::-webkit-details-marker { display:none; }
   </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
-  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+<body class="min-h-screen bg-[#f5f7f4] text-slate-800 antialiased">
+  <header class="sticky top-0 z-30 border-b border-white/70 bg-white/90 shadow-sm backdrop-blur-xl">
     <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
       <a href="/" class="flex items-center gap-3">
-        <span class="grid h-10 w-10 place-items-center rounded-xl bg-teal-800 text-xl text-white shadow-sm">▤</span>
-        <span><span class="block text-base font-bold tracking-tight text-slate-900">Gawsia Public Library</span><span class="block text-xs text-slate-500">Library management workspace</span></span>
+        <span class="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-800 text-xl text-white shadow-lg shadow-emerald-900/20">✦</span>
+        <span><span class="block text-base font-extrabold tracking-tight text-slate-950">Gawsia Public Library</span><span class="block text-[11px] font-medium tracking-wide text-emerald-800">DISCOVER · READ · GROW</span></span>
       </a>
       <nav class="flex flex-wrap items-center gap-1 text-sm font-medium">
-        <a href="/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'dashboard' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Overview</a>
-        <a href="/books/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'books' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Books</a>
-        <a href="/members/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'members' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Members</a>
-        <a href="/transactions/" class="rounded-lg px-3 py-2 {% if request.resolver_match.url_name == 'transactions' %}bg-teal-50 text-teal-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Loans & returns</a>
+        <a href="/" class="rounded-xl px-3 py-2 {% if request.resolver_match.url_name == 'home' %}bg-emerald-50 text-emerald-900{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Home</a>
+        <a href="/books/" class="rounded-xl px-3 py-2 {% if request.resolver_match.url_name == 'books' %}bg-emerald-50 text-emerald-900{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Browse books</a>
+        {% if has_library_staff_access %}
+          <a href="/dashboard/" class="rounded-xl px-3 py-2 text-slate-600 hover:bg-slate-100">Dashboard</a>
+          <a href="/members/" class="rounded-xl px-3 py-2 text-slate-600 hover:bg-slate-100">Members</a>
+          <a href="/transactions/" class="rounded-xl px-3 py-2 text-slate-600 hover:bg-slate-100">Loans & returns</a>
+        {% endif %}
         {% if user.is_authenticated %}
+          <a href="/my-account/" class="rounded-xl border border-emerald-800/15 bg-emerald-50 px-4 py-2 font-semibold text-emerald-950 hover:bg-emerald-100">My Account</a>
           <form method="post" action="/accounts/logout/" class="inline-flex">
             {% csrf_token %}
             <button type="submit" class="rounded-lg border border-slate-200 px-3 py-2 text-slate-700 hover:bg-slate-100">Log out</button>
           </form>
         {% else %}
-          <a href="/accounts/login/" class="rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100">Sign in</a>
+          <a href="/accounts/login/" class="rounded-xl border border-emerald-800/15 bg-emerald-50 px-4 py-2 font-semibold text-emerald-950 hover:bg-emerald-100">My Account</a>
         {% endif %}
       </nav>
     </div>
@@ -49,6 +53,6 @@
     {% endfor %}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="mt-10 border-t border-slate-200 bg-white"><div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6"><span>Gawsia Public Library · Library management workspace</span><span>Built with Django · Connected to PostgreSQL</span></div></footer>
+  <footer class="mt-16 border-t border-slate-200 bg-white"><div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6"><span>Gawsia Public Library · Library management workspace</span><span>Built with Django · Connected to PostgreSQL</span></div></footer>
 </body>
 </html>

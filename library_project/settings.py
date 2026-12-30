@@ -49,6 +49,8 @@ TEMPLATES = [{
         "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
+    "library_app.context_processors.social_login_availability",
+        "library_app.context_processors.library_access",
     ]},
 }]
 WSGI_APPLICATION = "library_project.wsgi.application"
@@ -94,3 +96,43 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# OAuth credentials are stored only in Preview/Production environment variables.
+# Configure each provider in its developer console before enabling its buttons.
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APP": {
+            "client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
+            "secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+            "key": "",
+        },
+        "SCOPE": ["profile", "email"],
+    },
+    "facebook": {
+        "APP": {
+            "client_id": os.environ.get("META_CLIENT_ID", ""),
+            "secret": os.environ.get("META_CLIENT_SECRET", ""),
+            "key": "",
+        },
+        "SCOPE": ["email", "public_profile"],
+        "FIELDS": ["id", "email", "name"],
+    },
+    "reddit": {
+        "APP": {
+            "client_id": os.environ.get("REDDIT_CLIENT_ID", ""),
+            "secret": os.environ.get("REDDIT_CLIENT_SECRET", ""),
+            "key": "",
+        },
+        "SCOPE": ["identity"],
+        "AUTH_PARAMS": {"duration": "permanent"},
+    },
+    "github": {
+        "APP": {
+            "client_id": os.environ.get("GITHUB_CLIENT_ID", ""),
+            "secret": os.environ.get("GITHUB_CLIENT_SECRET", ""),
+            "key": "",
+        },
+        "SCOPE": ["user:email"],
+    },
+}

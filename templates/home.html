@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Gawsia Public Library · Discover your next read{% endblock %}
+{% block content %}
+<div class="space-y-14">
+  <section class="relative isolate overflow-hidden rounded-[2rem] bg-[#102c27] px-6 py-12 text-white shadow-2xl shadow-emerald-950/15 sm:px-10 sm:py-16 lg:px-16">
+    <div class="absolute inset-0 -z-10 opacity-30" style="background-image:radial-gradient(circle at 80% 20%,#69c6a0 0,transparent 30%),radial-gradient(circle at 10% 90%,#d7a85c 0,transparent 28%);"></div>
+    <div class="absolute -right-10 top-8 hidden rotate-12 text-[15rem] leading-none text-white/[.06] lg:block">❧</div>
+    <div class="relative max-w-3xl">
+      <span class="inline-flex items-center gap-2 rounded-full border border-emerald-100/20 bg-white/10 px-4 py-2 text-xs font-semibold tracking-widest text-emerald-100"><span class="h-2 w-2 rounded-full bg-amber-300"></span> YOUR COMMUNITY LIBRARY</span>
+      <h1 class="mt-7 max-w-2xl text-4xl font-black leading-[1.08] tracking-tight sm:text-6xl">A whole world<br><span class="font-serif font-medium italic text-[#e9c98c]">between the covers.</span></h1>
+      <p class="mt-6 max-w-xl text-base leading-7 text-emerald-50/80 sm:text-lg">Find your next favourite book, explore new ideas, and let curiosity lead the way. Our catalogue is open for everyone to discover.</p>
+      <form action="/books/" method="get" class="mt-8 flex max-w-2xl flex-col gap-2 rounded-2xl bg-white p-2 shadow-xl sm:flex-row">
+        <label class="sr-only" for="hero-search">Search books or authors</label><input id="hero-search" name="q" value="{{ query }}" placeholder="Search by book title, author or ISBN…" class="min-w-0 flex-1 rounded-xl border-0 px-4 py-3 text-sm text-slate-900 outline-none ring-0 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-600">
+        <button class="rounded-xl bg-emerald-800 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-700" type="submit">Explore catalogue <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm text-emerald-50/80"><span><strong class="text-2xl text-white">{{ totals.titles }}</strong><span class="ml-2">book titles</span></span><span><strong class="text-2xl text-white">{{ totals.available }}</strong><span class="ml-2">copies available</span></span><span class="self-center text-xs text-emerald-100/60">Browse freely · No account needed</span></div>
+    </div>
+  </section>
+  <section>
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4"><div><p class="text-xs font-bold uppercase tracking-[.2em] text-emerald-800">Find something wonderful</p><h2 class="mt-2 font-serif text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Explore the collection</h2><p class="mt-2 text-sm text-slate-500">A first look at what's on our shelves.</p></div><a href="/books/" class="rounded-full border border-emerald-900/15 px-5 py-2.5 text-sm font-bold text-emerald-900 transition hover:bg-emerald-50">View all books ↗</a></div>
+    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {% for book in books %}
+      <article class="group relative flex min-h-[250px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/10">
+        <div class="mb-5 flex items-start justify-between"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[#e8f3ec] to-[#d2e7dc] font-serif text-2xl text-emerald-900">✧</span><span class="rounded-full px-3 py-1 text-[11px] font-bold {% if book.available_copies > 0 %}bg-emerald-50 text-emerald-800{% else %}bg-amber-50 text-amber-800{% endif %}">{% if book.available_copies > 0 %}Available{% else %}Currently borrowed{% endif %}</span></div>
+        <h3 class="text-lg font-bold leading-snug text-slate-900">{{ book.title }}</h3><p class="mt-1 text-sm text-slate-500">by {{ book.author }}</p><div class="mt-auto flex items-end justify-between border-t border-slate-100 pt-5"><span class="text-xs text-slate-400">ISBN {{ book.isbn }}</span><span class="text-sm font-bold text-emerald-900">{{ book.available_copies }} <span class="font-medium text-slate-400">/ {{ book.total_copies }}</span></span></div>
+      </article>
+      {% empty %}<div class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center"><p class="font-semibold text-slate-700">No books found yet</p><p class="mt-1 text-sm text-slate-500">Try a different search or check back soon.</p></div>{% endfor %}
+    </div>
+  </section>
+  <section class="grid gap-5 md:grid-cols-3">
+    <div class="rounded-2xl bg-[#e8f1eb] p-6"><span class="text-2xl">⌕</span><h3 class="mt-4 font-bold text-slate-900">Discover freely</h3><p class="mt-2 text-sm leading-6 text-slate-600">Explore the catalogue and check availability before creating an account.</p></div>
+    <div class="rounded-2xl bg-[#f5eee2] p-6"><span class="text-2xl">✧</span><h3 class="mt-4 font-bold text-slate-900">Make it yours</h3><p class="mt-2 text-sm leading-6 text-slate-600">Create a member account to access your personal library features.</p></div>
+    <div class="rounded-2xl bg-[#e9edf5] p-6"><span class="text-2xl">↗</span><h3 class="mt-4 font-bold text-slate-900">Start reading</h3><p class="mt-2 text-sm leading-6 text-slate-600">Sign in when you're ready to use member services and borrowing features.</p></div>
+  </section>
+  <section class="flex flex-col items-start justify-between gap-5 rounded-3xl border border-emerald-900/10 bg-white p-7 shadow-sm sm:flex-row sm:items-center sm:p-9"><div><p class="text-xs font-bold uppercase tracking-widest text-emerald-800">Become a member</p><h2 class="mt-2 text-2xl font-bold text-slate-900">Your reading journey starts here.</h2><p class="mt-2 text-sm text-slate-500">Create an account to access member services.</p></div><a href="{% url 'account_signup' %}" class="rounded-xl bg-emerald-900 px-6 py-3 font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-800">Create your account →</a></section>
+</div>
+{% endblock %}
