@@ -231,3 +231,16 @@ def transactions(request):
             FROM transactions t JOIN books b ON t.book_id=b.id JOIN members m ON t.member_id=m.id
             ORDER BY t.id DESC""").fetchall()
     return render(request, "transactions.html", {"books": available, "members": member_rows, "transactions": loans})
+
+
+@login_required
+def my_account(request):
+    """Show the signed-in user's account details and role-aware shortcuts."""
+    user = request.user
+    if user.is_superuser:
+        role = "Super administrator"
+    elif user.groups.filter(name="librarian").exists() or user.is_staff:
+        role = "Administrator / librarian"
+    else:
+        role = "Library member"
+    return render(request, "my_account.html", {"account_role": role})

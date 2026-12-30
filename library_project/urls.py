@@ -5,6 +5,7 @@ from library_app import views
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("allauth.urls")),
+    path("my-account/", views.my_account, name="my_account"),
     path("", views.dashboard, name="dashboard"),
     path("books/", views.books, name="books"),
     path("members/", views.members, name="members"),
