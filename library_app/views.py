@@ -109,8 +109,11 @@ def books(request):
             try:
                 with db() as conn:
                     linked = conn.execute(
-                        "SELECT EXISTS(SELECT 1 FROM transactions WHERE book_id=%s) AS linked",
-                        (book_id,),
+                        """SELECT (
+                            EXISTS(SELECT 1 FROM transactions WHERE book_id=%s)
+                            OR EXISTS(SELECT 1 FROM borrow_requests WHERE book_id=%s)
+                        ) AS linked""",
+                        (book_id, book_id),
                     ).fetchone()["linked"]
                     if linked:
                         messages.error(request, "This book has transaction history and cannot be deleted.")
