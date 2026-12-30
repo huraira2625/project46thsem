@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load socialaccount %}
+{% block title %}Create your account · Gawsia Public Library{% endblock %}
+{% block content %}
+<div class="mx-auto grid max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60 lg:grid-cols-[.9fr_1.1fr]">
+  <aside class="relative hidden overflow-hidden bg-slate-950 px-9 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+    <div class="absolute -right-24 -top-16 h-72 w-72 rounded-full bg-teal-500/25 blur-3xl"></div>
+    <div class="relative"><a href="/" class="inline-flex items-center gap-3"><span class="grid h-11 w-11 place-items-center rounded-xl bg-teal-600 text-xl">▤</span><span class="font-bold tracking-tight">Gawsia Public Library</span></a></div>
+    <div class="relative py-12"><p class="text-xs font-bold uppercase tracking-[.22em] text-teal-300">A world of knowledge</p><h1 class="mt-4 text-4xl font-bold leading-tight tracking-tight">Your next great read starts here.</h1><p class="mt-5 max-w-sm text-sm leading-7 text-slate-300">Create your library account to explore the collection, keep track of your activity, and stay connected with the library.</p></div>
+    <p class="relative text-xs text-slate-400">Read more. Discover more. Grow every day.</p>
+  </aside>
+  <section class="px-6 py-9 sm:px-10 sm:py-12">
+    <div class="mx-auto max-w-md">
+      <div class="mb-8 lg:hidden"><span class="grid h-11 w-11 place-items-center rounded-xl bg-teal-800 text-xl text-white">▤</span></div>
+      <p class="text-xs font-bold uppercase tracking-[.18em] text-teal-800">Join the library</p>
+      <h2 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Create your account</h2>
+      <p class="mt-2 text-sm text-slate-500">Already registered? <a class="font-semibold text-teal-800 hover:underline" href="{% url 'account_login' %}">Sign in</a></p>
+      {% if form.non_field_errors %}<div class="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{{ form.non_field_errors }}</div>{% endif %}
+      <form method="post" action="{% url 'account_signup' %}" class="mt-7 space-y-4">
+        {% csrf_token %}
+        {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
+        {% for field in form %}
+          <div><label for="{{ field.id_for_label }}" class="mb-1.5 block text-sm font-semibold text-slate-700">{{ field.label }}</label>{{ field.as_widget|safe }}{% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text|safe }}</p>{% endif %}{% for error in field.errors %}<p class="mt-1 text-xs text-rose-700">{{ error }}</p>{% endfor %}</div>
+        {% endfor %}
+        <button type="submit" class="btn-primary w-full !py-3">Create account <span aria-hidden="true">→</span></button>
+      </form>
+      {% if social_login.google or social_login.facebook or social_login.reddit or social_login.github %}
+        <div class="my-6 flex items-center gap-3"><span class="h-px flex-1 bg-slate-200"></span><span class="text-xs font-medium text-slate-400">OR CONTINUE WITH</span><span class="h-px flex-1 bg-slate-200"></span></div>
+        <div class="grid grid-cols-2 gap-3">
+          {% if social_login.google %}<a href="{% provider_login_url 'google' %}" class="rounded-xl border border-slate-200 px-3 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Google</a>{% endif %}
+          {% if social_login.facebook %}<a href="{% provider_login_url 'facebook' %}" class="rounded-xl border border-slate-200 px-3 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Meta</a>{% endif %}
+          {% if social_login.reddit %}<a href="{% provider_login_url 'reddit' %}" class="rounded-xl border border-slate-200 px-3 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Reddit</a>{% endif %}
+          {% if social_login.github %}<a href="{% provider_login_url 'github' %}" class="rounded-xl border border-slate-200 px-3 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">GitHub</a>{% endif %}
+        </div>
+      {% endif %}
+      <p class="mt-7 text-center text-xs leading-5 text-slate-400">By creating an account, you agree to use the library responsibly. New accounts are registered with member-level access.</p>
+    </div>
+  </section>
+</div>
+<style>
+  form input:not([type=hidden]),form select,form textarea { width:100%; border:1px solid #cbd5e1; border-radius:.7rem; padding:.75rem .85rem; color:#0f172a; background:#fff; outline:none; }
+  form input:focus,form select:focus,form textarea:focus { border-color:#0d9488; box-shadow:0 0 0 3px rgba(13,148,136,.13); }
+</style>
+{% endblock %}
