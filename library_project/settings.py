@@ -50,6 +50,7 @@ TEMPLATES = [{
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
     "library_app.context_processors.social_login_availability",
+        "library_app.context_processors.library_access",
     ]},
 }]
 WSGI_APPLICATION = "library_project.wsgi.application"
