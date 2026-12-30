@@ -1,5 +1,5 @@
 import os
-from datetime import date, timedelta
+from datetime import timedelta
 from functools import wraps
 import psycopg
 from psycopg.rows import dict_row
@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
+from django.utils import timezone
 
 def is_library_staff(user):
     """Only explicitly assigned librarians and superadmins may manage records."""
@@ -299,7 +300,7 @@ def transactions(request):
                                         "SELECT id FROM members WHERE email=%s",
                                         (borrower["email"],),
                                     ).fetchone()
-                                    today = date.today()
+                                    today = timezone.localdate()
                                     due = today + timedelta(days=14)
                                     loan = conn.execute(
                                         """INSERT INTO transactions
@@ -344,7 +345,14 @@ def transactions(request):
                                 messages.error(request, "That book is currently out of stock.")
                             else:
                                 conn.execute("UPDATE books SET available_copies=available_copies-1 WHERE id=%s AND available_copies>0", (book_id,))
-                                conn.execute("INSERT INTO transactions (book_id,member_id,borrow_date,status) VALUES (%s,%s,%s,%s)", (book_id,member_id,str(date.today()),"Borrowed"))
+                                today = timezone.localdate()
+                                due = today + timedelta(days=14)
+                                conn.execute(
+                                    """INSERT INTO transactions
+                                       (book_id, member_id, borrow_date, due_date, status)
+                                       VALUES (%s, %s, %s, %s, 'Borrowed')""",
+                                    (book_id, member_id, today, due),
+                                )
                                 messages.success(request, "Book checked out successfully!")
                     elif action == "return":
                         txn_id = request.POST.get("transaction_id")
