@@ -28,7 +28,7 @@
       <nav class="flex flex-wrap items-center gap-1 text-sm font-medium">
         <a href="/" class="rounded-xl px-3 py-2 {% if request.resolver_match.url_name == 'home' %}bg-emerald-50 text-emerald-900{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Home</a>
         <a href="/books/" class="rounded-xl px-3 py-2 {% if request.resolver_match.url_name == 'books' %}bg-emerald-50 text-emerald-900{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Browse books</a>
-        {% if user.is_authenticated and user.is_staff or user.is_superuser or user.groups.all %}
+        {% if has_library_staff_access %}
           <a href="/dashboard/" class="rounded-xl px-3 py-2 text-slate-600 hover:bg-slate-100">Dashboard</a>
           <a href="/members/" class="rounded-xl px-3 py-2 text-slate-600 hover:bg-slate-100">Members</a>
           <a href="/transactions/" class="rounded-xl px-3 py-2 text-slate-600 hover:bg-slate-100">Loans & returns</a>
