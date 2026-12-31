@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load static i18n %}
+{% block title %}Email addresses · Gawsia Public Library{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-4xl">
+  <div class="mb-7">
+    <p class="text-xs font-bold uppercase tracking-[.2em] text-emerald-800">My account · Security</p>
+    <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Email addresses</h1>
+    <p class="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Manage the email addresses connected to your library account. A verified email helps protect your account and is required before you can request a book.</p>
+  </div>
+
+  <section class="surface overflow-hidden">
+    <div class="border-b border-slate-100 bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 px-6 py-6 text-white sm:px-8">
+      <div class="flex items-center gap-3">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-xl" aria-hidden="true">✉</span>
+        <div><p class="text-xs font-bold uppercase tracking-[.18em] text-teal-300">Account identity</p><h2 class="mt-1 text-xl font-bold">Your registered emails</h2></div>
+      </div>
+    </div>
+    <div class="p-6 sm:p-8">
+      {% if emailaddresses %}
+        <p class="mb-5 text-sm text-slate-600">Select an address below, then choose the action you want to perform.</p>
+        <form method="post" action="{% url 'account_email' %}" id="account-email-form">
+          {% csrf_token %}
+          <div class="space-y-3">
+            {% for radio in emailaddress_radios %}
+              {% with emailaddress=radio.emailaddress %}
+                <label for="{{ radio.id }}" class="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-teal-300 hover:bg-teal-50/40">
+                  <input class="mt-1 h-4 w-4 accent-teal-700" type="radio" name="email" value="{{ emailaddress.email }}" id="{{ radio.id }}" {% if radio.checked %}checked{% endif %}>
+                  <span class="min-w-0 flex-1">
+                    <span class="block break-all font-semibold text-slate-900">{{ emailaddress.email }}</span>
+                    <span class="mt-2 flex flex-wrap gap-2">
+                      {% if emailaddress.verified %}
+                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">✓ Verified</span>
+                      {% else %}
+                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">! Unverified</span>
+                      {% endif %}
+                      {% if emailaddress.primary %}<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Primary</span>{% endif %}
+                    </span>
+                  </span>
+                </label>
+              {% endwith %}
+            {% endfor %}
+          </div>
+          <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <button type="submit" name="action_primary" class="btn-primary">Make primary</button>
+            <button type="submit" name="action_send" class="inline-flex items-center justify-center rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 font-semibold text-teal-900 transition hover:bg-teal-100">Re-send verification</button>
+            <button type="submit" name="action_remove" class="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-white px-4 py-3 font-semibold text-rose-700 transition hover:bg-rose-50">Remove address</button>
+          </div>
+        </form>
+      {% else %}
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900">No email address is currently associated with your account. Add one below to receive account and library updates.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if can_add_email %}
+    <section class="surface mt-6 p-6 sm:p-8">
+      <div class="mb-5">
+        <p class="text-xs font-bold uppercase tracking-[.18em] text-teal-800">Additional contact</p>
+        <h2 class="mt-1 text-xl font-bold text-slate-950">Add an email address</h2>
+        <p class="mt-2 text-sm leading-6 text-slate-600">We'll send a confirmation message to the new address before it can be used as verified account email.</p>
+      </div>
+      <form method="post" action="{% url 'account_email' %}" class="max-w-xl space-y-4">
+        {% csrf_token %}
+        <div>
+          <label for="{{ form.email.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">Email address</label>
+          {{ form.email }}
+          {% if form.email.errors %}<div class="mt-2 text-sm text-rose-700">{{ form.email.errors }}</div>{% endif %}
+        </div>
+        <button type="submit" name="action_add" class="btn-primary">Add email address <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+  {% endif %}
+
+  <p class="mt-6 text-sm text-slate-500">Need to update your password or connected sign-in methods? Visit <a href="{% url 'account_change_password' %}" class="font-semibold text-teal-800 hover:underline">password settings</a> or <a href="{% url 'socialaccount_connections' %}" class="font-semibold text-teal-800 hover:underline">account connections</a>.</p>
+</div>
+<style>
+  #account-email-form + section input, form input[type="email"] { width:100%; border:1px solid #cbd5e1; border-radius:.75rem; padding:.8rem .9rem; color:#0f172a; background:#fff; outline:none; }
+  form input[type="email"]:focus { border-color:#0d9488; box-shadow:0 0 0 3px rgba(13,148,136,.13); }
+</style>
+{% endblock %}
+{% block extra_body %}
+  <script src="{% static 'account/js/account.js' %}"></script>
+  <script src="{% static 'account/js/onload.js' %}"></script>
+  <script data-allauth-onload="allauth.account.forms.manageEmailForm" type="application/json">{
+    "i18n": {"confirmDelete": "{% trans 'Do you really want to remove the selected email address?' %}"}
+  }</script>
+{% endblock extra_body %}
