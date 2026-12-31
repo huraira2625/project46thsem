@@ -10,13 +10,7 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
-
-def is_library_staff(user):
-    """Only explicitly assigned librarians and superadmins may manage records."""
-    return user.is_authenticated and (
-        user.is_superuser or user.groups.filter(name__in=("superadmin", "librarian")).exists()
-    )
-
+from .permissions import is_library_staff, is_superadmin, library_role_label
 
 def staff_required(view_func):
     @wraps(view_func)
@@ -392,12 +386,7 @@ def transactions(request):
 def my_account(request):
     """Show account details and this member's borrowing activity."""
     user = request.user
-    if user.is_superuser:
-        role = "Super administrator"
-    elif is_library_staff(user):
-        role = "Librarian"
-    else:
-        role = "Library member"
+    role = library_role_label(user)
     with db() as conn:
         borrowing_activity = conn.execute(
             """SELECT br.id, br.status AS request_status, br.requested_at,
