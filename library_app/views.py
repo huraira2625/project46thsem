@@ -5,6 +5,7 @@ import psycopg
 from psycopg.rows import dict_row
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from allauth.account.decorators import verified_email_required
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
@@ -148,7 +149,7 @@ def books(request):
     })
 
 
-@login_required
+@verified_email_required
 @require_http_methods(["POST"])
 def request_book(request, book_id):
     """Create a pending borrowing request for the signed-in member."""
