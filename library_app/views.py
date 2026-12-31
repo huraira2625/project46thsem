@@ -4,13 +4,14 @@ from functools import wraps
 import psycopg
 from psycopg.rows import dict_row
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from allauth.account.decorators import verified_email_required
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
-from .permissions import is_library_staff, library_role_label
+from .permissions import is_library_staff, is_superadmin, library_role_label
 
 def staff_required(view_func):
     @wraps(view_func)
@@ -48,6 +49,27 @@ def home(request):
             "SELECT COUNT(*) AS titles, COALESCE(SUM(available_copies),0) AS available FROM books"
         ).fetchone()
     return render(request, "home.html", {"books": rows, "query": query, "totals": totals})
+
+
+def superadmin_required(view_func):
+    """Restrict management of staff accounts to library superadmins only."""
+    @wraps(view_func)
+    @login_required
+    def wrapped(request, *args, **kwargs):
+        if not is_superadmin(request.user):
+            return HttpResponseForbidden("Only a superadministrator can manage library staff.")
+        return view_func(request, *args, **kwargs)
+    return wrapped
+
+
+@superadmin_required
+def staff_management(request):
+    """Display librarian accounts without exposing private employment data."""
+    User = get_user_model()
+    librarians = User.objects.filter(
+        groups__name="librarian"
+    ).distinct().order_by("first_name", "email")
+    return render(request, "staff_management.html", {"librarians": librarians})
 
 
 @staff_required
