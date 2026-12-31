@@ -95,7 +95,8 @@ ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "optional"
 ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 3
 ACCOUNT_CONFIRM_EMAIL_ON_GET = False
-# Send confirmation links to the public Preview branch alias, not the protected\n# per-deployment hostname. Production remains on its normal host.\nACCOUNT_EMAIL_CONFIRMATION_ANONYMOUS_REDIRECT_URL = "/accounts/login/?email_verified=1"
+# Send anonymous users to a clear sign-in success message after confirmation.
+ACCOUNT_EMAIL_CONFIRMATION_ANONYMOUS_REDIRECT_URL = "/accounts/login/?email_verified=1"
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Dhaka"
