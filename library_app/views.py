@@ -4,6 +4,12 @@ from functools import wraps
 import psycopg
 from psycopg.rows import dict_row
 from django.contrib import messages
+from django.core.mail import send_mail
+from django.db import connection, transaction as db_transaction
+from django.urls import reverse
+from .forms import StaffInvitationForm
+from .models import StaffInvitation, StaffProfile
+from .security import encrypt_staff_identifier
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from allauth.account.decorators import verified_email_required
@@ -62,14 +68,109 @@ def superadmin_required(view_func):
     return wrapped
 
 
+def staff_invitation_ready():
+    """Fail closed until the invitation table and valid encryption key exist."""
+    try:
+        encrypt_staff_identifier("readiness-check")
+        return StaffInvitation._meta.db_table in connection.introspection.table_names()
+    except Exception:
+        return False
+
+
 @superadmin_required
+@require_http_methods(["GET", "POST"])
 def staff_management(request):
-    """Display librarian accounts without exposing private employment data."""
     User = get_user_model()
-    librarians = User.objects.filter(
-        groups__name="librarian"
-    ).distinct().order_by("first_name", "email")
-    return render(request, "staff_management.html", {"librarians": librarians})
+    ready = staff_invitation_ready()
+    form = StaffInvitationForm(request.POST or None)
+    if request.method == "POST":
+        if not ready:
+            messages.error(request, "Invitations are disabled until Preview database and encryption setup are ready.")
+            return redirect("staff_management")
+        if form.is_valid():
+            data = form.cleaned_data
+            if StaffInvitation.objects.filter(email__iexact=data["email"], accepted_at__isnull=True,
+                revoked_at__isnull=True, expires_at__gt=timezone.now()).exists():
+                form.add_error("email", "A valid invitation is already pending for this email.")
+            else:
+                invitation = None
+                try:
+                    encrypted_nid = encrypt_staff_identifier(data["national_id"])
+                    raw_token, token_hash = StaffInvitation.new_token()
+                    invitation = StaffInvitation.objects.create(
+                        email=data["email"], full_name=data["full_name"], date_of_birth=data["date_of_birth"],
+                        phone=data["phone"], national_id_encrypted=encrypted_nid,
+                        marital_status=data["marital_status"], token_hash=token_hash,
+                        expires_at=timezone.now() + timedelta(days=7), created_by=request.user,
+                    )
+                    public_url = os.environ.get("PUBLIC_APP_URL", "").rstrip("/")
+                    base_url = public_url or request.build_absolute_uri("/").rstrip("/")
+                    accept_url = f"{base_url}{reverse('staff_invitation_accept', args=[raw_token])}"
+                    body = (f"Hello {data['full_name']},\n\nYou have been invited to join Gawsia Public Library as a librarian. "
+                        "Use this secure link to verify this email address and create your own password. "
+                        "Librarian access activates only after you complete that step.\n\n"
+                        f"{accept_url}\n\nThis single-use invitation expires in seven days. "
+                        "If you were not expecting it, ignore this email.\n")
+                    sent = send_mail("Invitation to join Gawsia Public Library as a librarian",
+                        body, None, [data["email"]], fail_silently=False)
+                    if sent != 1:
+                        raise RuntimeError("Invitation email was not accepted by the mail service.")
+                    messages.success(request, f"Secure invitation sent to {data['email']}.")
+                    return redirect("staff_management")
+                except Exception:
+                    if invitation is not None:
+                        invitation.delete()
+                    messages.error(request, "The invitation could not be sent. Check Preview email and encryption configuration; no active staff account was created.")
+    librarians = User.objects.filter(groups__name="librarian").distinct().order_by("first_name", "email")
+    return render(request, "staff_management.html", {"librarians": librarians, "form": form, "invitation_ready": ready})
+
+
+@require_http_methods(["GET", "POST"])
+def accept_staff_invitation(request, token):
+    import hashlib
+    from django.contrib.auth.models import Group
+    from django.contrib.auth.forms import SetPasswordForm
+    from allauth.account.models import EmailAddress
+
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    invitation = StaffInvitation.objects.filter(token_hash=digest, accepted_at__isnull=True,
+        revoked_at__isnull=True, expires_at__gt=timezone.now()).first()
+    if invitation is None:
+        return render(request, "staff_invitation_invalid.html", status=410)
+    User = get_user_model()
+    if User.objects.filter(email__iexact=invitation.email).exists():
+        return render(request, "staff_invitation_invalid.html", status=410)
+    candidate = User(email=invitation.email, username=invitation.email, is_active=False)
+    form = SetPasswordForm(candidate, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            with db_transaction.atomic():
+                locked = StaffInvitation.objects.select_for_update().get(pk=invitation.pk)
+                if not locked.is_pending or User.objects.filter(email__iexact=locked.email).exists():
+                    return render(request, "staff_invitation_invalid.html", status=410)
+                user = User(email=locked.email, username=locked.email, is_active=True)
+                password_form = SetPasswordForm(user, request.POST)
+                if not password_form.is_valid():
+                    return render(request, "staff_invitation_accept.html", {"invitation": locked, "form": password_form})
+                password_form.save()
+                user.first_name = locked.full_name[:150]
+                user.save()
+                group, _ = Group.objects.get_or_create(name="librarian")
+                user.groups.add(group)
+                StaffProfile.objects.create(user=user, full_name=locked.full_name,
+                    date_of_birth=locked.date_of_birth, phone=locked.phone,
+                    national_id_encrypted=locked.national_id_encrypted, marital_status=locked.marital_status)
+                EmailAddress.objects.update_or_create(user=user, email=locked.email,
+                    defaults={"verified": True, "primary": True})
+                locked.accepted_at = timezone.now()
+                locked.national_id_encrypted = ""
+                locked.save(update_fields=["accepted_at", "national_id_encrypted"])
+            messages.success(request, "Your librarian account is active. You can now sign in.")
+            return redirect("account_login")
+        except Exception:
+            messages.error(request, "We could not activate this invitation. Please contact the library superadmin.")
+            return redirect("staff_invitation_accept", token=token)
+    return render(request, "staff_invitation_accept.html", {"invitation": invitation, "form": form})
 
 
 @staff_required
