@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load account %}
+{% block title %}Verify your email · Gawsia Public Library{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-2xl">
+  <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
+    <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 px-7 py-9 text-white sm:px-10">
+      <span class="inline-grid h-12 w-12 place-items-center rounded-2xl bg-teal-500/20 text-2xl text-teal-200" aria-hidden="true">✉</span>
+      <p class="mt-5 text-xs font-bold uppercase tracking-[.2em] text-teal-300">Gawsia Public Library</p>
+      <h1 class="mt-2 text-3xl font-bold tracking-tight">Confirm your email</h1>
+      <p class="mt-3 max-w-lg text-sm leading-6 text-slate-300">One quick step helps us protect your library account and make sure borrowing requests belong to you.</p>
+    </div>
+    <div class="px-7 py-8 sm:px-10">
+      {% if confirmation %}
+        {% user_display confirmation.email_address.user as user_display %}
+        {% if can_confirm %}
+          <p class="text-sm leading-7 text-slate-600">Please confirm that <strong class="break-all text-slate-900">{{ confirmation.email_address.email }}</strong> is your email address{% if user_display %} for the account <strong>{{ user_display }}</strong>{% endif %}.</p>
+          <form method="post" action="{% url 'account_confirm_email' confirmation.key %}" class="mt-7">
+            {% csrf_token %}
+            {% if redirect_field_value %}<input type="hidden" name="next" value="{{ redirect_field_value }}">{% endif %}
+            <button type="submit" class="btn-primary w-full sm:w-auto">Confirm email address <span aria-hidden="true">→</span></button>
+          </form>
+          <p class="mt-5 text-xs leading-5 text-slate-500">If you did not create this account, you can safely close this page. Your email will not be confirmed unless you press the button above.</p>
+        {% else %}
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900" role="alert">This email address is already confirmed by a different account. If you believe this is a mistake, please contact the library administrator.</div>
+        {% endif %}
+      {% else %}
+        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm leading-6 text-rose-900" role="alert">
+          <h2 class="font-bold">This confirmation link is invalid or has expired.</h2>
+          <p class="mt-2">For your security, verification links expire. Sign in to your account and request a fresh confirmation email.</p>
+        </div>
+        <a href="{% url 'account_login' %}" class="btn-primary mt-6">Return to sign in</a>
+      {% endif %}
+      <div class="mt-8 border-t border-slate-100 pt-5 text-xs text-slate-500">Need help? Return to the <a href="/" class="font-semibold text-teal-800 hover:underline">library homepage</a>.</div>
+    </div>
+  </section>
+</div>
+{% endblock %}
