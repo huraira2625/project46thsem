@@ -90,6 +90,12 @@ ACCOUNT_ADAPTER = "library_app.adapters.LibraryAccountAdapter"
 SOCIALACCOUNT_ADAPTER = "library_app.adapters.LibrarySocialAccountAdapter"
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 
+# Send verification mail but keep login available for existing staff accounts.
+# Borrowing itself is protected server-side by verified_email_required in views.py.
+ACCOUNT_EMAIL_VERIFICATION = "optional"
+ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 3
+ACCOUNT_CONFIRM_EMAIL_ON_GET = False
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Dhaka"
 USE_I18N = True
