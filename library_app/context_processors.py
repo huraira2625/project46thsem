@@ -1,5 +1,7 @@
 import os
 
+from .permissions import is_library_staff
+
 
 def social_login_availability(request):
     """Expose only OAuth providers whose client credentials are configured."""
@@ -14,10 +16,5 @@ def social_login_availability(request):
 
 
 def library_access(request):
-    """Expose staff-only navigation without granting permissions in templates."""
-    user = request.user
-    staff = user.is_authenticated and (
-        user.is_superuser or user.is_staff
-        or user.groups.filter(name__in=("superadmin", "librarian")).exists()
-    )
-    return {"has_library_staff_access": staff}
+    """Expose staff navigation using the same role rule as server-side views."""
+    return {"has_library_staff_access": is_library_staff(request.user)}
