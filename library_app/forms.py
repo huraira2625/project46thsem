@@ -17,6 +17,13 @@ class StaffInvitationForm(forms.Form):
             raise ValidationError("Enter the staff member's full legal name.")
         return value
 
+    def clean_date_of_birth(self):
+        value = self.cleaned_data["date_of_birth"]
+        from django.utils import timezone
+        if value >= timezone.localdate():
+            raise ValidationError("Date of birth must be in the past.")
+        return value
+
     def clean_phone(self):
         value = self.cleaned_data["phone"].strip()
         if len(value) < 7:
