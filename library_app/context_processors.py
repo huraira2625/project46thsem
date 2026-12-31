@@ -1,6 +1,6 @@
 import os
 
-from .permissions import is_library_staff
+from .permissions import is_library_staff, is_superadmin
 
 
 def social_login_availability(request):
@@ -17,4 +17,4 @@ def social_login_availability(request):
 
 def library_access(request):
     """Expose staff navigation using the same role rule as server-side views."""
-    return {"has_library_staff_access": is_library_staff(request.user)}
+    return {\n        "has_library_staff_access": is_library_staff(request.user),\n        "is_library_superadmin": is_superadmin(request.user),\n    }
