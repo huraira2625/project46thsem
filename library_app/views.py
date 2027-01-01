@@ -3,6 +3,7 @@ import hashlib
 import secrets
 import uuid
 import logging
+import re
 from datetime import date
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.models import Group
@@ -522,8 +523,20 @@ def staff_management(request):
                 from_email=None, recipient_list=[email], fail_silently=False,
             )
         except Exception as exc:
+            # Log only SMTP diagnostic metadata. Never log recipients, sender addresses,
+            # invitation URLs, message bodies, credentials, or raw exception strings.
+            smtp_code = getattr(exc, "smtp_code", None)
+            smtp_error = getattr(exc, "smtp_error", b"")
+            if isinstance(smtp_error, bytes):
+                smtp_error = smtp_error.decode("utf-8", errors="replace")
+            safe_response = str(smtp_error)
+            safe_response = re.sub(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", "[redacted-email]", safe_response)
+            safe_response = re.sub(r"https?://\S+", "[redacted-url]", safe_response)
+            safe_response = re.sub(r"\b[A-Za-z0-9_-]{24,}\b", "[redacted-token]", safe_response)
+            safe_response = safe_response[:300]
             logging.getLogger(__name__).error(
-                "Staff invitation email failed (%s).", type(exc).__name__
+                "Staff invitation email failed (%s); SMTP code=%s; response=%s",
+                type(exc).__name__, smtp_code, safe_response or "[no SMTP response text]",
             )
             invitation.revoked_at = timezone.now()
             invitation.save(update_fields=["revoked_at"])
