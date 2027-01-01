@@ -17,7 +17,9 @@ def library_access(request):
     """Expose staff-only navigation without granting permissions in templates."""
     user = request.user
     staff = user.is_authenticated and (
-        user.is_superuser or user.is_staff
-        or user.groups.filter(name__in=("superadmin", "librarian")).exists()
+        user.is_superuser or user.groups.filter(name__in=("superadmin", "librarian")).exists()
     )
-    return {"has_library_staff_access": staff}
+    superadmin = user.is_authenticated and (
+        user.is_superuser or user.groups.filter(name="superadmin").exists()
+    )
+    return {"has_library_staff_access": staff, "is_library_superadmin": superadmin}
