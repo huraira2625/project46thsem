@@ -424,9 +424,11 @@ def my_account(request):
                ORDER BY br.requested_at DESC""",
             (user.id,),
         ).fetchall()
+    staff_profile = StaffProfile.objects.filter(user=user).first()
     return render(request, "my_account.html", {
         "account_role": role,
         "borrowing_activity": borrowing_activity,
+        "staff_profile": staff_profile,
     })
 
 
@@ -452,6 +454,15 @@ def superadmin_required(view_func):
 def staff_management(request):
     if request.method == "POST":
         action = request.POST.get("action", "invite")
+        if action == "deactivate":
+            profile = StaffProfile.objects.select_related("user").filter(pk=request.POST.get("profile_id")).first()
+            if not profile or profile.user.is_superuser or profile.user_id == request.user.id:
+                messages.error(request, "That staff account cannot be deactivated from this screen.")
+            else:
+                profile.user.is_active = False
+                profile.user.save(update_fields=["is_active"])
+                messages.success(request, f"Access for {profile.full_name} has been deactivated.")
+            return redirect("staff_management")
         if action == "revoke":
             invitation_id = request.POST.get("invitation_id")
             updated = StaffInvitation.objects.filter(
@@ -519,7 +530,7 @@ def staff_management(request):
 
     staff = StaffProfile.objects.select_related("user").all()
     invitations = StaffInvitation.objects.select_related("created_by").all()[:50]
-    return render(request, "staff_management.html", {"staff_profiles": staff, "invitations": invitations})
+    return render(request, "staff_management.html", {"staff_profiles": staff, "invitations": invitations, "now": timezone.now()})
 
 
 @require_http_methods(["GET", "POST"])
