@@ -5,7 +5,7 @@ import psycopg
 from psycopg.rows import dict_row
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
@@ -26,18 +26,6 @@ def staff_required(view_func):
         return view_func(request, *args, **kwargs)
     return wrapped
 
-
-@login_required
-def check_staff_encryption_key(request):
-    """Temporary superadmin-only diagnostic; never reveals the key value."""
-    if not request.user.is_superuser:
-        return HttpResponseForbidden("Permission denied.")
-
-    key_present = bool(os.environ.get("STAFF_DATA_ENCRYPTION_KEY"))
-    return HttpResponse(
-        "KEY PRESENT" if key_present else "KEY MISSING",
-        content_type="text/plain",
-    )
 
 
 def db():
