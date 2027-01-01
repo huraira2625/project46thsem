@@ -501,6 +501,11 @@ def staff_management(request):
             messages.error(request, "Please enter valid staff details and check the encryption-key configuration.")
             return redirect("staff_management")
 
+        public_app_url = os.environ.get("PUBLIC_APP_URL", "").rstrip("/")
+        if not public_app_url.startswith("https://"):
+            messages.error(request, "Staff invitations are temporarily unavailable because the public application URL is not configured.")
+            return redirect("staff_management")
+
         raw_token = secrets.token_urlsafe(32)
         invitation = StaffInvitation.objects.create(
             email=email, full_name=full_name, date_of_birth=dob, phone=phone,
@@ -509,8 +514,9 @@ def staff_management(request):
             expires_at=timezone.now() + timedelta(hours=48),
             created_by=request.user,
         )
-        accept_url = request.build_absolute_uri(
-            reverse("staff_invitation_accept", kwargs={"token": raw_token})
+        accept_url = (
+            f"{public_app_url}"
+            f"{reverse('staff_invitation_accept', kwargs={'token': raw_token})}"
         )
         try:
             send_mail(
