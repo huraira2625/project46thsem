@@ -6,7 +6,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("allauth.urls")),
     path("my-account/", views.my_account, name="my_account"),
-    path("staff-key-check/", views.check_staff_encryption_key, name="check_staff_encryption_key"),
     path("", views.home, name="home"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("books/", views.books, name="books"),
