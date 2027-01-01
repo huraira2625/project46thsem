@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Staff Management · Gawsia Public Library{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-6xl">
+  <div class="mb-8"><p class="text-xs font-bold uppercase tracking-[.18em] text-teal-800">Superadmin workspace</p><h1 class="mt-2 text-3xl font-bold text-slate-900">Staff Management</h1><p class="mt-2 text-sm text-slate-500">Invite librarians securely and manage staff access. Only you can view private staff records.</p></div>
+  <section class="surface p-6 sm:p-8">
+    <h2 class="text-xl font-bold text-slate-900">Invite a librarian</h2>
+    <p class="mt-1 text-sm text-slate-500">The invitation is single-use and expires after 48 hours. The candidate sets their own password.</p>
+    <form method="post" class="mt-6 grid gap-4 sm:grid-cols-2">
+      {% csrf_token %}
+      <div><label class="mb-1 block text-sm font-semibold">Full name</label><input class="field" name="full_name" maxlength="200" required></div>
+      <div><label class="mb-1 block text-sm font-semibold">Email address</label><input class="field" type="email" name="email" maxlength="254" required></div>
+      <div><label class="mb-1 block text-sm font-semibold">Date of birth</label><input class="field" type="date" name="date_of_birth" required></div>
+      <div><label class="mb-1 block text-sm font-semibold">Phone number</label><input class="field" name="phone" maxlength="32" required></div>
+      <div><label class="mb-1 block text-sm font-semibold">National ID (encrypted before storage)</label><input class="field" name="nid" autocomplete="off" required></div>
+      <div><label class="mb-1 block text-sm font-semibold">Marital status</label><select class="field" name="marital_status" required><option value="">Choose status</option>{% for value,label in staff_marital_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}<option value="single">Single</option><option value="married">Married</option><option value="divorced">Divorced</option><option value="widowed">Widowed</option><option value="other">Other</option></select></div>
+      <div class="sm:col-span-2"><button class="btn-primary" type="submit">Send secure invitation</button></div>
+    </form>
+  </section>
+  <section class="mt-8 surface overflow-hidden">
+    <div class="border-b border-slate-100 px-6 py-5"><h2 class="text-xl font-bold">Librarians</h2><p class="mt-1 text-sm text-slate-500">Sensitive NID and marital information is not shown in this list.</p></div>
+    <div class="divide-y divide-slate-100">
+      {% for profile in staff_profiles %}
+      <div class="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div><p class="font-semibold text-slate-900">{{ profile.full_name }}</p><p class="text-sm text-slate-500">{{ profile.user.email }} · {% if profile.user.is_active %}Active{% else %}Inactive{% endif %}</p></div>
+        <a class="text-sm font-semibold text-teal-800 hover:underline" href="{% url 'staff_profile_detail' profile.id %}">View private profile →</a>
+      </div>
+      {% empty %}<p class="px-6 py-8 text-sm text-slate-500">No librarians have accepted invitations yet.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="mt-8 surface overflow-hidden">
+    <div class="border-b border-slate-100 px-6 py-5"><h2 class="text-xl font-bold">Invitations</h2></div>
+    <div class="divide-y divide-slate-100">
+      {% for invite in invitations %}
+      <div class="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div><p class="font-semibold text-slate-900">{{ invite.full_name }}</p><p class="text-sm text-slate-500">{{ invite.email }} · Expires {{ invite.expires_at|date:"M j, Y H:i" }}</p>
+          <p class="mt-1 text-xs font-semibold">{% if invite.accepted_at %}<span class="text-emerald-700">Accepted</span>{% elif invite.revoked_at %}<span class="text-rose-700">Revoked</span>{% elif invite.expires_at <= now %}<span class="text-slate-500">Expired</span>{% else %}<span class="text-amber-700">Pending</span>{% endif %}</p></div>
+        {% if not invite.accepted_at and not invite.revoked_at and invite.expires_at > now %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="invitation_id" value="{{ invite.id }}"><button class="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50" type="submit">Revoke</button></form>
+        {% endif %}
+      </div>
+      {% empty %}<p class="px-6 py-8 text-sm text-slate-500">No invitations yet.</p>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
