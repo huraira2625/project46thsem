@@ -2,6 +2,7 @@ import os
 import hashlib
 import secrets
 import uuid
+import logging
 from datetime import date
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.models import Group
@@ -520,7 +521,10 @@ def staff_management(request):
                 ),
                 from_email=None, recipient_list=[email], fail_silently=False,
             )
-        except Exception:
+        except Exception as exc:
+            logging.getLogger(__name__).error(
+                "Staff invitation email failed (%s).", type(exc).__name__
+            )
             invitation.revoked_at = timezone.now()
             invitation.save(update_fields=["revoked_at"])
             messages.error(request, "The invitation email could not be sent. The invitation has been revoked.")
