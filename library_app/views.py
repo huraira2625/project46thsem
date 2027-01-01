@@ -1,4 +1,18 @@
 import os
+import hashlib
+import secrets
+import uuid
+from datetime import date
+from django.contrib.auth import get_user_model, login
+from django.contrib.auth.models import Group
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
+from django.db import transaction
+from django.urls import reverse
+from allauth.account.models import EmailAddress
+from library_app.models import StaffProfile, StaffInvitation
+from library_app.security.nid import encrypt_nid, decrypt_nid
 from datetime import timedelta
 from functools import wraps
 import psycopg
@@ -414,3 +428,160 @@ def my_account(request):
         "account_role": role,
         "borrowing_activity": borrowing_activity,
     })
+
+
+
+def is_superadmin(user):
+    return user.is_authenticated and (
+        user.is_superuser or user.groups.filter(name="superadmin").exists()
+    )
+
+
+def superadmin_required(view_func):
+    @wraps(view_func)
+    @login_required
+    def wrapped(request, *args, **kwargs):
+        if not is_superadmin(request.user):
+            return HttpResponseForbidden("Only the superadmin can manage staff.")
+        return view_func(request, *args, **kwargs)
+    return wrapped
+
+
+@superadmin_required
+@require_http_methods(["GET", "POST"])
+def staff_management(request):
+    if request.method == "POST":
+        action = request.POST.get("action", "invite")
+        if action == "revoke":
+            invitation_id = request.POST.get("invitation_id")
+            updated = StaffInvitation.objects.filter(
+                pk=invitation_id, accepted_at__isnull=True, revoked_at__isnull=True
+            ).update(revoked_at=timezone.now())
+            messages.success(request, "Invitation revoked." if updated else "That invitation is no longer active.")
+            return redirect("staff_management")
+
+        full_name = request.POST.get("full_name", "").strip()
+        email = request.POST.get("email", "").strip().lower()
+        phone = request.POST.get("phone", "").strip()
+        nid = request.POST.get("nid", "").strip()
+        marital_status = request.POST.get("marital_status", "")
+        dob_text = request.POST.get("date_of_birth", "")
+        valid_statuses = {choice[0] for choice in StaffProfile.MARITAL_STATUS_CHOICES}
+        try:
+            dob = date.fromisoformat(dob_text)
+            if not full_name or len(full_name) > 200 or not phone or len(phone) > 32:
+                raise ValueError
+            if marital_status not in valid_statuses or not nid:
+                raise ValueError
+            from django.core.validators import validate_email
+            validate_email(email)
+            if dob >= timezone.localdate():
+                raise ValueError
+            if get_user_model().objects.filter(email__iexact=email).exists():
+                messages.error(request, "An account already uses that email. Use a different address for this invitation.")
+                return redirect("staff_management")
+            if StaffInvitation.objects.filter(email__iexact=email, accepted_at__isnull=True, revoked_at__isnull=True, expires_at__gt=timezone.now()).exists():
+                messages.error(request, "There is already an active invitation for that email.")
+                return redirect("staff_management")
+            encrypted_nid = encrypt_nid(nid)
+        except (ValueError, ValidationError, RuntimeError):
+            messages.error(request, "Please enter valid staff details and check the encryption-key configuration.")
+            return redirect("staff_management")
+
+        raw_token = secrets.token_urlsafe(32)
+        invitation = StaffInvitation.objects.create(
+            email=email, full_name=full_name, date_of_birth=dob, phone=phone,
+            national_id_encrypted=encrypted_nid, marital_status=marital_status,
+            token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            expires_at=timezone.now() + timedelta(hours=48),
+            created_by=request.user,
+        )
+        accept_url = request.build_absolute_uri(
+            reverse("staff_invitation_accept", kwargs={"token": raw_token})
+        )
+        try:
+            send_mail(
+                subject="Invitation to join Gawsia Public Library",
+                message=(
+                    f"Hello {full_name},\n\nYou have been invited to join Gawsia Public Library as a librarian. "
+                    f"Use this secure link to verify your email and set your password:\n{accept_url}\n\n"
+                    "This invitation can be used once and expires in 48 hours. If you were not expecting it, ignore this email."
+                ),
+                from_email=None, recipient_list=[email], fail_silently=False,
+            )
+        except Exception:
+            invitation.revoked_at = timezone.now()
+            invitation.save(update_fields=["revoked_at"])
+            messages.error(request, "The invitation email could not be sent. The invitation has been revoked.")
+            return redirect("staff_management")
+        messages.success(request, f"Invitation sent to {email}. It expires in 48 hours.")
+        return redirect("staff_management")
+
+    staff = StaffProfile.objects.select_related("user").all()
+    invitations = StaffInvitation.objects.select_related("created_by").all()[:50]
+    return render(request, "staff_management.html", {"staff_profiles": staff, "invitations": invitations})
+
+
+@require_http_methods(["GET", "POST"])
+def staff_invitation_accept(request, token):
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    invitation = StaffInvitation.objects.filter(token_hash=token_hash).first()
+    if not invitation or invitation.accepted_at or invitation.revoked_at or invitation.expires_at <= timezone.now():
+        return render(request, "staff_invitation_invalid.html", status=400)
+
+    if request.method == "POST":
+        password = request.POST.get("password", "")
+        confirmation = request.POST.get("password_confirm", "")
+        if password != confirmation:
+            messages.error(request, "The passwords do not match.")
+            return render(request, "staff_invitation_accept.html", {"invitation": invitation})
+        try:
+            validate_password(password)
+        except ValidationError as exc:
+            for error in exc.messages:
+                messages.error(request, error)
+            return render(request, "staff_invitation_accept.html", {"invitation": invitation})
+
+        with transaction.atomic():
+            invitation = StaffInvitation.objects.select_for_update().filter(token_hash=token_hash).first()
+            if not invitation or invitation.accepted_at or invitation.revoked_at or invitation.expires_at <= timezone.now():
+                return render(request, "staff_invitation_invalid.html", status=400)
+            User = get_user_model()
+            if User.objects.filter(email__iexact=invitation.email).exists():
+                messages.error(request, "An account already exists for this email. Please contact the library superadmin.")
+                return render(request, "staff_invitation_accept.html", {"invitation": invitation})
+            user = User.objects.create_user(
+                username=uuid.uuid4().hex, email=invitation.email,
+                password=password, first_name=invitation.full_name[:150],
+                is_active=True, is_staff=False,
+            )
+            EmailAddress.objects.create(user=user, email=invitation.email, primary=True, verified=True)
+            librarian_group, _ = Group.objects.get_or_create(name="librarian")
+            user.groups.add(librarian_group)
+            StaffProfile.objects.create(
+                user=user, full_name=invitation.full_name,
+                date_of_birth=invitation.date_of_birth, phone=invitation.phone,
+                national_id_encrypted=invitation.national_id_encrypted,
+                marital_status=invitation.marital_status,
+            )
+            invitation.accepted_at = timezone.now()
+            invitation.save(update_fields=["accepted_at"])
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(request, "Your email is verified and your librarian account is active.")
+        return redirect("my_account")
+
+    return render(request, "staff_invitation_accept.html", {"invitation": invitation})
+
+
+@login_required
+def staff_profile_detail(request, profile_id):
+    profile = StaffProfile.objects.select_related("user").filter(pk=profile_id).first()
+    if not profile:
+        return render(request, "staff_profile_forbidden.html", status=404)
+    if not (request.user.pk == profile.user_id or is_superadmin(request.user)):
+        return HttpResponseForbidden("You cannot view another staff member's private information.")
+    return render(request, "staff_profile_detail.html", {
+        "profile": profile,
+        "national_id": decrypt_nid(profile.national_id_encrypted),
+    })
+
