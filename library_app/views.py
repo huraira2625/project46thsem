@@ -294,6 +294,16 @@ def members(request):
                            membership_type=%s WHERE id=%s""",
                         (name, email, phone, kind, member_id),
                     )
+                subject_user = get_user_model().objects.filter(email__iexact=email).first()
+                record_library_event(
+                    actor=request.user,
+                    subject=subject_user,
+                    category="member_management",
+                    action="member_record_updated",
+                    description="A librarian updated a member directory record.",
+                    object_type="member",
+                    object_id=member_id,
+                )
                 messages.success(request, "Member details updated successfully.")
             except psycopg.IntegrityError:
                 messages.error(request, "That email address is already registered to another member.")
@@ -311,7 +321,22 @@ def members(request):
                     if linked:
                         messages.error(request, "This member has transaction history and cannot be deleted.")
                     else:
+                        deleted_member = conn.execute(
+                            "SELECT email FROM members WHERE id=%s", (member_id,)
+                        ).fetchone()
                         conn.execute("DELETE FROM members WHERE id=%s", (member_id,))
+                        subject_user = get_user_model().objects.filter(
+                            email__iexact=deleted_member["email"]
+                        ).first() if deleted_member else None
+                        record_library_event(
+                            actor=request.user,
+                            subject=subject_user,
+                            category="member_management",
+                            action="member_record_deleted",
+                            description="A librarian deleted an unlinked member directory record.",
+                            object_type="member",
+                            object_id=member_id,
+                        )
                         messages.success(request, "Member deleted successfully.")
             except psycopg.Error:
                 messages.error(request, "The member could not be deleted. Please try again.")
@@ -330,6 +355,16 @@ def members(request):
                         "INSERT INTO members (name,email,phone,membership_type) VALUES (%s,%s,%s,%s)",
                         (name, email, phone, kind),
                     )
+                subject_user = get_user_model().objects.filter(email__iexact=email).first()
+                record_library_event(
+                    actor=request.user,
+                    subject=subject_user,
+                    category="member_management",
+                    action="member_record_created",
+                    description="A librarian created a member directory record.",
+                    object_type="member",
+                    object_id=email[:80],
+                )
                 messages.success(request, "Member registered successfully!")
             except psycopg.IntegrityError:
                 messages.error(request, "That email address is already registered.")
@@ -701,7 +736,7 @@ def staff_management(request):
         action = request.POST.get("action", "invite")
         if action == "deactivate":
             profile = StaffProfile.objects.select_related("user").filter(pk=request.POST.get("profile_id")).first()
-            if not profile or profile.user.is_superuser or profile.user_id == request.user.id:
+            if not profile or profile.user.is_superuser or profile.user.groups.filter(name="superadmin").exists() or profile.user_id == request.user.id:
                 messages.error(request, "That staff account cannot be deactivated from this screen.")
             else:
                 profile.user.is_active = False
