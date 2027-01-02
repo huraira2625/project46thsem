@@ -735,7 +735,7 @@ def transactions(request):
 def my_account(request):
     """Show account details and this member's borrowing activity."""
     user = request.user
-    if user.is_superuser:
+    if is_superadmin(user):
         role = "Super administrator"
     elif is_library_staff(user):
         role = "Librarian"
