@@ -15,6 +15,7 @@ from django.urls import reverse
 from allauth.account.models import EmailAddress
 from library_app.models import StaffProfile, StaffInvitation, MemberBorrowingRestriction, LibraryAuditEvent
 from library_app.security.nid import encrypt_nid, decrypt_nid
+from library_app.audit import record_library_event
 from datetime import timedelta
 from functools import wraps
 import psycopg
@@ -291,6 +292,49 @@ def members(request):
 def transactions(request):
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "flag_overdue":
+            transaction_id = request.POST.get("transaction_id")
+            with db() as conn:
+                overdue = conn.execute(
+                    """SELECT t.id, t.due_date, b.title, m.email
+                       FROM transactions t
+                       JOIN books b ON b.id=t.book_id
+                       JOIN members m ON m.id=t.member_id
+                       WHERE t.id=%s AND t.status='Borrowed'
+                         AND t.due_date < CURRENT_DATE""",
+                    (transaction_id,),
+                ).fetchone()
+            if not overdue:
+                messages.error(request, "Only an active overdue loan can be flagged.")
+                return redirect("transactions")
+            member_user = get_user_model().objects.filter(email__iexact=overdue["email"]).first()
+            if not member_user or is_library_staff(member_user):
+                messages.error(request, "No eligible member account is linked to this overdue loan.")
+                return redirect("transactions")
+            if MemberBorrowingRestriction.objects.filter(
+                user=member_user, resolved_at__isnull=True
+            ).exists():
+                messages.info(request, "This member already has an active borrowing restriction.")
+                return redirect("transactions")
+            with transaction.atomic():
+                restriction = MemberBorrowingRestriction.objects.create(
+                    user=member_user,
+                    transaction_id=int(transaction_id),
+                    reason=f"Overdue loan: {overdue['title']}"[:500],
+                    created_by=request.user,
+                )
+                record_library_event(
+                    actor=request.user,
+                    subject=member_user,
+                    category="member_restriction",
+                    action="borrowing_restricted",
+                    description="A librarian restricted new borrowing requests because of an overdue loan.",
+                    object_type="borrowing_restriction",
+                    object_id=restriction.pk,
+                    metadata={"transaction_id": int(transaction_id)},
+                )
+            messages.success(request, "The member is now restricted from submitting new borrowing requests.")
+            return redirect("transactions")
         try:
             with db() as conn:
                 with conn.transaction():
@@ -391,6 +435,23 @@ def transactions(request):
                         if loan:
                             conn.execute("UPDATE transactions SET status='Returned',return_date=%s WHERE id=%s AND status='Borrowed'", (str(date.today()),txn_id))
                             conn.execute("UPDATE books SET available_copies=available_copies+1 WHERE id=%s", (loan["book_id"],))
+                            resolved_count = MemberBorrowingRestriction.objects.filter(
+                                transaction_id=txn_id, resolved_at__isnull=True
+                            ).update(
+                                resolved_at=timezone.now(),
+                                resolved_by=request.user,
+                                resolution_note="The overdue book was recorded as returned.",
+                            )
+                            if resolved_count:
+                                record_library_event(
+                                    actor=request.user,
+                                    subject=None,
+                                    category="member_restriction",
+                                    action="borrowing_restriction_resolved",
+                                    description="An overdue borrowing restriction was resolved after the book was returned.",
+                                    object_type="transaction",
+                                    object_id=txn_id,
+                                )
                             messages.success(request, "Book returned successfully!")
                     else:
                         messages.error(request, "Unknown transaction action.")
@@ -412,9 +473,22 @@ def transactions(request):
                WHERE br.status='Pending'
                ORDER BY br.requested_at ASC"""
         ).fetchall()
+        overdue_loans = conn.execute(
+            """SELECT t.id, t.due_date, b.title, m.name, m.email,
+                      (CURRENT_DATE - t.due_date) AS days_overdue,
+                      u.id AS user_id, r.id AS restriction_id
+               FROM transactions t
+               JOIN books b ON b.id=t.book_id
+               JOIN members m ON m.id=t.member_id
+               LEFT JOIN auth_user u ON LOWER(u.email)=LOWER(m.email)
+               LEFT JOIN library_app_memberborrowingrestriction r
+                 ON r.user_id=u.id AND r.resolved_at IS NULL
+               WHERE t.status='Borrowed' AND t.due_date < CURRENT_DATE
+               ORDER BY t.due_date ASC"""
+        ).fetchall()
     return render(request, "transactions.html", {
         "books": available, "members": member_rows, "transactions": loans,
-        "pending_requests": pending_requests,
+        "pending_requests": pending_requests, "overdue_loans": overdue_loans,
     })
 
 
