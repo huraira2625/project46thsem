@@ -240,6 +240,10 @@ def members(request):
                 messages.error(request, "That member account cannot be changed here.")
                 return redirect("members")
             if action == "disable_account":
+                disable_reason = request.POST.get("reason", "").strip()
+                if len(disable_reason) < 5 or len(disable_reason) > 500:
+                    messages.error(request, "Enter a clear reason (5–500 characters) before disabling an account.")
+                    return redirect("members")
                 if not member_user.is_active:
                     messages.info(request, "This member account is already disabled.")
                 else:
@@ -251,7 +255,7 @@ def members(request):
                             subject=member_user,
                             category="account_access",
                             action="member_account_disabled",
-                            description="A superadmin disabled a member account.",
+                            description=f"A superadmin disabled a member account: {disable_reason}",
                             object_type="user",
                             object_id=member_user.pk,
                         )
