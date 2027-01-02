@@ -16,6 +16,7 @@
             {% csrf_token %}
             <input type="hidden" name="user_id" value="{{ m.account_user_id }}">
             {% if m.account_is_active %}
+              <input type="text" name="reason" maxlength="500" minlength="5" required placeholder="Reason for disabling" class="field mb-2 text-xs">
               <input type="hidden" name="action" value="disable_account">
               <button class="rounded-lg px-2 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50" type="submit">Disable account</button>
             {% else %}
