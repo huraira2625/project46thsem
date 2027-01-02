@@ -222,6 +222,48 @@ def request_book(request, book_id):
 def members(request):
     if request.method == "POST":
         action = request.POST.get("action", "create")
+        if action in {"disable_account", "restore_account"}:
+            if not is_superadmin(request.user):
+                return HttpResponseForbidden("Only the superadmin can change member account access.")
+            member_user = get_user_model().objects.filter(pk=request.POST.get("user_id")).first()
+            if not member_user or is_library_staff(member_user):
+                messages.error(request, "That member account cannot be changed here.")
+                return redirect("members")
+            if action == "disable_account":
+                if not member_user.is_active:
+                    messages.info(request, "This member account is already disabled.")
+                else:
+                    with transaction.atomic():
+                        member_user.is_active = False
+                        member_user.save(update_fields=["is_active"])
+                        record_library_event(
+                            actor=request.user,
+                            subject=member_user,
+                            category="account_access",
+                            action="member_account_disabled",
+                            description="A superadmin disabled a member account.",
+                            object_type="user",
+                            object_id=member_user.pk,
+                        )
+                    messages.success(request, "Member account disabled. The member can no longer sign in.")
+            else:
+                if member_user.is_active:
+                    messages.info(request, "This member account is already active.")
+                else:
+                    with transaction.atomic():
+                        member_user.is_active = True
+                        member_user.save(update_fields=["is_active"])
+                        record_library_event(
+                            actor=request.user,
+                            subject=member_user,
+                            category="account_access",
+                            action="member_account_restored",
+                            description="A superadmin restored a member account.",
+                            object_type="user",
+                            object_id=member_user.pk,
+                        )
+                    messages.success(request, "Member account access restored.")
+            return redirect("members")
         if action == "update":
             member_id = request.POST.get("member_id")
             name = request.POST.get("name", "").strip()
@@ -281,7 +323,12 @@ def members(request):
                 messages.error(request, "The member could not be registered. Please try again.")
         return redirect("members")
     with db() as conn:
-        rows = conn.execute("SELECT * FROM members ORDER BY id DESC").fetchall()
+        rows = conn.execute(
+            """SELECT m.*, u.id AS account_user_id, u.is_active AS account_is_active
+               FROM members m
+               LEFT JOIN auth_user u ON LOWER(u.email)=LOWER(m.email)
+               ORDER BY m.id DESC"""
+        ).fetchall()
     return render(request, "members.html", {
         "members": rows,
         "fields": [("name", "Full Name", "text"), ("email", "Email Address", "email"), ("phone", "Phone Number", "text")],
