@@ -715,7 +715,7 @@ def transactions(request):
         overdue_loans = conn.execute(
             """SELECT t.id, t.due_date, b.title, m.name, m.email,
                       (CURRENT_DATE - t.due_date) AS days_overdue,
-                      u.id AS user_id, r.id AS restriction_id, r.staff_note
+                      u.id AS user_id, r.id AS restriction_id, r.staff_note, r.dispute_note, r.disputed_at
                FROM transactions t
                JOIN books b ON b.id=t.book_id
                JOIN members m ON m.id=t.member_id
@@ -735,6 +735,36 @@ def transactions(request):
 def my_account(request):
     """Show account details and this member's borrowing activity."""
     user = request.user
+    if request.method == "POST" and request.POST.get("action") == "dispute_restriction":
+        if is_library_staff(user):
+            return HttpResponseForbidden("Staff accounts cannot dispute member borrowing restrictions.")
+        restriction = MemberBorrowingRestriction.objects.filter(
+            pk=request.POST.get("restriction_id"),
+            user=user,
+            resolved_at__isnull=True,
+            disputed_at__isnull=True,
+        ).first()
+        dispute_note = request.POST.get("dispute_note", "").strip()
+        if not restriction:
+            messages.error(request, "That restriction cannot be disputed again.")
+        elif len(dispute_note) < 10 or len(dispute_note) > 1000:
+            messages.error(request, "Please explain the issue in 10–1,000 characters.")
+        else:
+            with transaction.atomic():
+                restriction.dispute_note = dispute_note
+                restriction.disputed_at = timezone.now()
+                restriction.save(update_fields=["dispute_note", "disputed_at"])
+                record_library_event(
+                    actor=user,
+                    subject=user,
+                    category="member_restriction",
+                    action="restriction_dispute_submitted",
+                    description="A member submitted a dispute about a borrowing restriction.",
+                    object_type="borrowing_restriction",
+                    object_id=restriction.pk,
+                )
+            messages.success(request, "Your dispute has been sent to the library for review.")
+        return redirect("my_account")
     if is_superadmin(user):
         role = "Super administrator"
     elif is_library_staff(user):
