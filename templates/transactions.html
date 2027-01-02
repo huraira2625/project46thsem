@@ -20,6 +20,36 @@
     {% endfor %}
   </div>
 </section>
+<section class="surface mb-6 overflow-hidden">
+  <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+    <p class="text-xs font-bold uppercase tracking-widest text-amber-800">Overdue follow-up</p>
+    <h2 class="mt-1 font-bold text-slate-900">Overdue loans</h2>
+    <p class="mt-1 text-sm text-slate-500">Flag a member to temporarily prevent new borrowing requests until the overdue book is returned.</p>
+  </div>
+  <div class="divide-y divide-slate-100">
+    {% for loan in overdue_loans %}
+    <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div class="min-w-0">
+        <p class="font-semibold text-slate-900">{{ loan.title }}</p>
+        <p class="mt-1 text-sm text-slate-600">{{ loan.name }} · {{ loan.email }}</p>
+        <p class="mt-1 text-xs text-amber-700">Due {{ loan.due_date|date:"M j, Y" }} · {{ loan.days_overdue }} days overdue</p>
+      </div>
+      {% if loan.restriction_id %}
+        <span class="inline-flex w-fit rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">Borrowing restricted</span>
+      {% elif loan.user_id %}
+        <form method="post" onsubmit="return confirm('Restrict this member from making new borrowing requests until this overdue loan is resolved?');">
+          {% csrf_token %}<input type="hidden" name="action" value="flag_overdue"><input type="hidden" name="transaction_id" value="{{ loan.id }}">
+          <button type="submit" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 hover:bg-amber-100">Flag borrowing restriction</button>
+        </form>
+      {% else %}
+        <span class="text-xs text-slate-500">No member login linked</span>
+      {% endif %}
+    </div>
+    {% empty %}
+    <p class="px-6 py-8 text-center text-sm text-slate-500">There are no overdue loans.</p>
+    {% endfor %}
+  </div>
+</section>
 <div class="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
   <section class="surface h-fit p-5 sm:p-6"><div class="mb-5"><span class="text-xs font-bold uppercase tracking-widest text-teal-800">Circulation desk</span><h2 class="mt-1 text-lg font-bold text-slate-900">Check out a book</h2><p class="mt-1 text-sm text-slate-500">Choose a title with available stock and its member.</p></div>
     <form method="post" class="space-y-4">{% csrf_token %}<input type="hidden" name="action" value="borrow">
