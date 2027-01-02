@@ -35,7 +35,16 @@
         <p class="mt-1 text-xs text-amber-700">Due {{ loan.due_date|date:"M j, Y" }} · {{ loan.days_overdue }} days overdue</p>
       </div>
       {% if loan.restriction_id %}
-        <span class="inline-flex w-fit rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">Borrowing restricted</span>
+        <div class="flex flex-col gap-2">
+          <span class="inline-flex w-fit rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">Borrowing restricted</span>
+          {% if is_library_superadmin %}
+          <form method="post" onsubmit="return confirm('Remove this borrowing restriction?');" class="flex flex-col gap-2">
+            {% csrf_token %}<input type="hidden" name="action" value="resolve_restriction"><input type="hidden" name="restriction_id" value="{{ loan.restriction_id }}">
+            <input name="resolution_note" minlength="5" maxlength="500" required placeholder="Reason for override" class="field text-xs">
+            <button type="submit" class="rounded-xl border border-teal-300 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-50">Override restriction</button>
+          </form>
+          {% endif %}
+        </div>
       {% elif loan.user_id %}
         <form method="post" onsubmit="return confirm('Restrict this member from making new borrowing requests until this overdue loan is resolved?');">
           {% csrf_token %}<input type="hidden" name="action" value="flag_overdue"><input type="hidden" name="transaction_id" value="{{ loan.id }}">
