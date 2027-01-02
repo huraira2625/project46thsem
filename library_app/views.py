@@ -378,6 +378,7 @@ def transactions(request):
                     user=member_user,
                     transaction_id=int(transaction_id),
                     reason=f"Overdue loan: {overdue['title']}"[:500],
+                    staff_note=request.POST.get("staff_note", "").strip()[:2000],
                     created_by=request.user,
                 )
                 record_library_event(
