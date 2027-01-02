@@ -116,6 +116,14 @@ def books(request):
                                total_copies=%s, available_copies=%s WHERE id=%s""",
                             (title, author, isbn, copies, copies - active, book_id),
                         )
+                        record_library_event(
+                            actor=request.user,
+                            category="catalogue",
+                            action="book_updated",
+                            description="A librarian updated a catalogue record.",
+                            object_type="book",
+                            object_id=book_id,
+                        )
                         messages.success(request, "Book details updated successfully.")
             except ValueError:
                 messages.error(request, "Enter valid book details and at least 1 total copy.")
@@ -139,6 +147,14 @@ def books(request):
                         messages.error(request, "This book has transaction history and cannot be deleted.")
                     else:
                         conn.execute("DELETE FROM books WHERE id=%s", (book_id,))
+                        record_library_event(
+                            actor=request.user,
+                            category="catalogue",
+                            action="book_deleted",
+                            description="A librarian deleted a catalogue record with no borrowing history.",
+                            object_type="book",
+                            object_id=book_id,
+                        )
                         messages.success(request, "Book deleted successfully.")
             except psycopg.Error:
                 messages.error(request, "The book could not be deleted. Please try again.")
@@ -150,7 +166,18 @@ def books(request):
             if not title or not author or not isbn or copies < 1:
                 raise ValueError
             with db() as conn:
-                conn.execute("INSERT INTO books (title,author,isbn,total_copies,available_copies) VALUES (%s,%s,%s,%s,%s)", (title,author,isbn,copies,copies))
+                created_book = conn.execute(
+                    "INSERT INTO books (title,author,isbn,total_copies,available_copies) VALUES (%s,%s,%s,%s,%s) RETURNING id",
+                    (title,author,isbn,copies,copies),
+                ).fetchone()
+            record_library_event(
+                actor=request.user,
+                category="catalogue",
+                action="book_created",
+                description="A librarian added a book to the catalogue.",
+                object_type="book",
+                object_id=created_book["id"],
+            )
             messages.success(request, "Book added to catalog successfully!")
         except ValueError:
             messages.error(request, "Enter all book details and a copy count of at least 1.")
