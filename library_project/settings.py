@@ -27,7 +27,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount.providers.facebook",
     "allauth.socialaccount.providers.reddit",
     "allauth.socialaccount.providers.github",
-    "library_app",
+    "library_app.apps.LibraryAppConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
