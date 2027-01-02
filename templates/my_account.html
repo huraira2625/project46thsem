@@ -27,6 +27,21 @@
   </section>
   {% endif %}
   {% if account_role == "Library member" %}
+  {% if active_restrictions %}
+  <section class="mt-7 rounded-2xl border border-amber-200 bg-amber-50 p-6 sm:p-8">
+    <p class="text-xs font-bold uppercase tracking-widest text-amber-800">Borrowing restriction</p>
+    <h2 class="mt-1 text-xl font-bold text-amber-950">New borrowing requests are temporarily unavailable</h2>
+    <p class="mt-2 text-sm text-amber-900">The library has placed a temporary restriction because of an overdue loan. You can still use your account and view your borrowing history. Please contact the library if you believe this is incorrect.</p>
+    <div class="mt-4 space-y-2">
+      {% for restriction in active_restrictions %}
+      <div class="rounded-xl border border-amber-200 bg-white/70 p-4">
+        <p class="text-sm font-semibold text-slate-900">{{ restriction.reason }}</p>
+        <p class="mt-1 text-xs text-slate-600">Flagged {{ restriction.created_at|date:"M j, Y" }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
   <section class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
     <div class="border-b border-slate-100 px-6 py-5 sm:px-8">
       <p class="text-xs font-bold uppercase tracking-widest text-emerald-800">Borrowing activity</p>
