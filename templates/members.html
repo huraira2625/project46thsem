@@ -16,7 +16,13 @@
             {% csrf_token %}
             <input type="hidden" name="user_id" value="{{ m.account_user_id }}">
             {% if m.account_is_active %}
-              <input type="text" name="reason" maxlength="500" minlength="5" required placeholder="Reason for disabling" class="field mb-2 text-xs">
+              <select name="reason" required class="field mb-2 text-xs">
+                <option value="">Reason for disabling…</option>
+                <option value="repeated_overdue">Repeated overdue loans</option>
+                <option value="policy_violation">Library policy violation</option>
+                <option value="account_misuse">Misuse of the library account</option>
+                <option value="other">Other documented reason</option>
+              </select>
               <input type="hidden" name="action" value="disable_account">
               <button class="rounded-lg px-2 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50" type="submit">Disable account</button>
             {% else %}
