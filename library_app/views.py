@@ -353,6 +353,34 @@ def members(request):
 def transactions(request):
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "resolve_restriction":
+            if not is_superadmin(request.user):
+                return HttpResponseForbidden("Only the superadmin can override a borrowing restriction.")
+            restriction = MemberBorrowingRestriction.objects.select_related("user").filter(
+                pk=request.POST.get("restriction_id"), resolved_at__isnull=True
+            ).first()
+            resolution_note = request.POST.get("resolution_note", "").strip()
+            if not restriction:
+                messages.error(request, "That borrowing restriction is no longer active.")
+            elif len(resolution_note) < 5 or len(resolution_note) > 500:
+                messages.error(request, "Enter a clear reason (5–500 characters) for overriding the restriction.")
+            else:
+                with transaction.atomic():
+                    restriction.resolved_at = timezone.now()
+                    restriction.resolved_by = request.user
+                    restriction.resolution_note = resolution_note
+                    restriction.save(update_fields=["resolved_at", "resolved_by", "resolution_note"])
+                    record_library_event(
+                        actor=request.user,
+                        subject=restriction.user,
+                        category="member_restriction",
+                        action="borrowing_restriction_overridden",
+                        description=f"A superadmin overrode a borrowing restriction: {resolution_note}",
+                        object_type="borrowing_restriction",
+                        object_id=restriction.pk,
+                    )
+                messages.success(request, "Borrowing restriction removed.")
+            return redirect("transactions")
         if action == "flag_overdue":
             transaction_id = request.POST.get("transaction_id")
             with db() as conn:
