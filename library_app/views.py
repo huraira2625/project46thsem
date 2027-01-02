@@ -208,9 +208,18 @@ def request_book(request, book_id):
                     if duplicate:
                         messages.info(request, "You already have a pending request or active loan for this book.")
                     else:
-                        conn.execute(
-                            "INSERT INTO borrow_requests (user_id, book_id, status) VALUES (%s, %s, 'Pending')",
+                        created = conn.execute(
+                            "INSERT INTO borrow_requests (user_id, book_id, status) VALUES (%s, %s, 'Pending') RETURNING id",
                             (request.user.id, book_id),
+                        ).fetchone()
+                        record_library_event(
+                            actor=request.user,
+                            subject=request.user,
+                            category="borrowing",
+                            action="request_submitted",
+                            description="A member submitted a borrowing request.",
+                            object_type="borrow_request",
+                            object_id=created["id"],
                         )
                         messages.success(request, "Your borrowing request has been sent to the library.")
     except psycopg.Error:
