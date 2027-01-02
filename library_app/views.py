@@ -450,9 +450,25 @@ def transactions(request):
                                            WHERE id=%s""",
                                         (request.user.id, loan["id"], request_id),
                                     )
+                                    subject_user = get_user_model().objects.filter(
+                                        pk=borrowing_request["user_id"]
+                                    ).first()
+                                    record_library_event(
+                                        actor=request.user,
+                                        subject=subject_user,
+                                        category="borrowing",
+                                        action="request_approved",
+                                        description="A librarian approved a member borrowing request.",
+                                        object_type="transaction",
+                                        object_id=loan["id"],
+                                    )
                                     messages.success(request, f"Request approved. Return due by {due:%B %d, %Y}.")
                     elif action == "reject_request":
                         request_id = request.POST.get("request_id")
+                        rejected_request = conn.execute(
+                            "SELECT user_id FROM borrow_requests WHERE id=%s AND status='Pending' FOR UPDATE",
+                            (request_id,),
+                        ).fetchone()
                         updated = conn.execute(
                             """UPDATE borrow_requests
                                SET status='Rejected', reviewed_at=NOW(), reviewed_by=%s
@@ -460,6 +476,18 @@ def transactions(request):
                             (request.user.id, request_id),
                         ).fetchone()
                         if updated:
+                            subject_user = get_user_model().objects.filter(
+                                pk=rejected_request["user_id"]
+                            ).first() if rejected_request else None
+                            record_library_event(
+                                actor=request.user,
+                                subject=subject_user,
+                                category="borrowing",
+                                action="request_rejected",
+                                description="A librarian rejected a member borrowing request.",
+                                object_type="borrow_request",
+                                object_id=request_id,
+                            )
                             messages.success(request, "Borrowing request rejected.")
                         else:
                             messages.error(request, "That request is no longer pending.")
@@ -469,7 +497,7 @@ def transactions(request):
                             messages.error(request, "Please select both a book and a member.")
                         else:
                             book = conn.execute("SELECT available_copies FROM books WHERE id=%s FOR UPDATE", (book_id,)).fetchone()
-                            member = conn.execute("SELECT id FROM members WHERE id=%s", (member_id,)).fetchone()
+                            member = conn.execute("SELECT id, email FROM members WHERE id=%s", (member_id,)).fetchone()
                             if not book or not member:
                                 messages.error(request, "The selected book or member could not be found.")
                             elif book["available_copies"] < 1:
@@ -484,10 +512,27 @@ def transactions(request):
                                        VALUES (%s, %s, %s, %s, 'Borrowed')""",
                                     (book_id, member_id, today.isoformat(), due),
                                 )
+                                subject_user = get_user_model().objects.filter(
+                                    email__iexact=member["email"]
+                                ).first()
+                                record_library_event(
+                                    actor=request.user,
+                                    subject=subject_user,
+                                    category="borrowing",
+                                    action="book_checked_out",
+                                    description="A librarian checked out a book to a member.",
+                                    object_type="book",
+                                    object_id=book_id,
+                                )
                                 messages.success(request, "Book checked out successfully!")
                     elif action == "return":
                         txn_id = request.POST.get("transaction_id")
-                        loan = conn.execute("SELECT book_id FROM transactions WHERE id=%s AND status='Borrowed' FOR UPDATE", (txn_id,)).fetchone()
+                        loan = conn.execute(
+                            """SELECT t.book_id, m.email FROM transactions t
+                               JOIN members m ON m.id=t.member_id
+                               WHERE t.id=%s AND t.status='Borrowed' FOR UPDATE OF t""",
+                            (txn_id,),
+                        ).fetchone()
                         if loan:
                             conn.execute("UPDATE transactions SET status='Returned',return_date=%s WHERE id=%s AND status='Borrowed'", (str(date.today()),txn_id))
                             conn.execute("UPDATE books SET available_copies=available_copies+1 WHERE id=%s", (loan["book_id"],))
@@ -498,10 +543,22 @@ def transactions(request):
                                 resolved_by=request.user,
                                 resolution_note="The overdue book was recorded as returned.",
                             )
+                            subject_user = get_user_model().objects.filter(
+                                email__iexact=loan["email"]
+                            ).first()
+                            record_library_event(
+                                actor=request.user,
+                                subject=subject_user,
+                                category="borrowing",
+                                action="book_returned",
+                                description="A librarian recorded a book return.",
+                                object_type="transaction",
+                                object_id=txn_id,
+                            )
                             if resolved_count:
                                 record_library_event(
                                     actor=request.user,
-                                    subject=None,
+                                    subject=subject_user,
                                     category="member_restriction",
                                     action="borrowing_restriction_resolved",
                                     description="An overdue borrowing restriction was resolved after the book was returned.",
