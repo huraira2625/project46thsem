@@ -6,6 +6,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("allauth.urls")),
     path("my-account/", views.my_account, name="my_account"),
+    path("activity/", views.activity_log, name="activity_log"),
     path("staff-management/", views.staff_management, name="staff_management"),
     path("staff-invitation/<str:token>/", views.staff_invitation_accept, name="staff_invitation_accept"),
     path("staff-profile/<int:profile_id>/", views.staff_profile_detail, name="staff_profile_detail"),
