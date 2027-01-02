@@ -516,10 +516,16 @@ def my_account(request):
                    ORDER BY br.requested_at DESC""",
                 (user.id,),
             ).fetchall()
+    active_restrictions = []
+    if role == "Library member":
+        active_restrictions = MemberBorrowingRestriction.objects.filter(
+            user=user, resolved_at__isnull=True
+        ).order_by("-created_at")
     staff_profile = StaffProfile.objects.filter(user=user).first()
     return render(request, "my_account.html", {
         "account_role": role,
         "borrowing_activity": borrowing_activity,
+        "active_restrictions": active_restrictions,
         "staff_profile": staff_profile,
     })
 
