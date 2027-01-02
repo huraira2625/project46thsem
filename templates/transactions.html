@@ -39,6 +39,7 @@
       {% elif loan.user_id %}
         <form method="post" onsubmit="return confirm('Restrict this member from making new borrowing requests until this overdue loan is resolved?');">
           {% csrf_token %}<input type="hidden" name="action" value="flag_overdue"><input type="hidden" name="transaction_id" value="{{ loan.id }}">
+          <input name="staff_note" maxlength="2000" placeholder="Optional internal note" class="field mb-2 text-xs">
           <button type="submit" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 hover:bg-amber-100">Flag borrowing restriction</button>
         </form>
       {% else %}
