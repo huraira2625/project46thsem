@@ -706,6 +706,15 @@ def staff_management(request):
             else:
                 profile.user.is_active = False
                 profile.user.save(update_fields=["is_active"])
+                record_library_event(
+                    actor=request.user,
+                    subject=profile.user,
+                    category="staff_administration",
+                    action="staff_deactivated",
+                    description="A superadmin deactivated a staff account.",
+                    object_type="staff_profile",
+                    object_id=profile.pk,
+                )
                 messages.success(request, f"Access for {profile.full_name} has been deactivated.")
             return redirect("staff_management")
         if action == "revoke":
@@ -713,6 +722,15 @@ def staff_management(request):
             updated = StaffInvitation.objects.filter(
                 pk=invitation_id, accepted_at__isnull=True, revoked_at__isnull=True
             ).update(revoked_at=timezone.now())
+            if updated:
+                record_library_event(
+                    actor=request.user,
+                    category="staff_administration",
+                    action="staff_invitation_revoked",
+                    description="A superadmin revoked a pending staff invitation.",
+                    object_type="staff_invitation",
+                    object_id=invitation_id,
+                )
             messages.success(request, "Invitation revoked." if updated else "That invitation is no longer active.")
             return redirect("staff_management")
 
@@ -791,6 +809,14 @@ def staff_management(request):
             invitation.save(update_fields=["revoked_at"])
             messages.error(request, "The invitation email could not be sent. The invitation has been revoked.")
             return redirect("staff_management")
+        record_library_event(
+            actor=request.user,
+            category="staff_administration",
+            action="staff_invitation_sent",
+            description="A superadmin sent a staff invitation.",
+            object_type="staff_invitation",
+            object_id=invitation.pk,
+        )
         messages.success(request, f"Invitation sent to {email}. It expires in 48 hours.")
         return redirect("staff_management")
 
@@ -843,6 +869,15 @@ def staff_invitation_accept(request, token):
             )
             invitation.accepted_at = timezone.now()
             invitation.save(update_fields=["accepted_at"])
+            record_library_event(
+                actor=user,
+                subject=user,
+                category="staff_administration",
+                action="staff_invitation_accepted",
+                description="A new librarian accepted a staff invitation and activated their account.",
+                object_type="staff_profile",
+                object_id=user.staff_profile.pk,
+            )
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         messages.success(request, "Your email is verified and your librarian account is active.")
         return redirect("my_account")
@@ -857,6 +892,15 @@ def staff_profile_detail(request, profile_id):
         return render(request, "staff_profile_forbidden.html", status=404)
     if not (request.user.pk == profile.user_id or is_superadmin(request.user)):
         return HttpResponseForbidden("You cannot view another staff member's private information.")
+    record_library_event(
+        actor=request.user,
+        subject=profile.user,
+        category="staff_profile_access",
+        action="private_staff_profile_viewed",
+        description="A staff member or superadmin viewed a private staff profile.",
+        object_type="staff_profile",
+        object_id=profile.pk,
+    )
     return render(request, "staff_profile_detail.html", {
         "profile": profile,
         "national_id": decrypt_nid(profile.national_id_encrypted),
