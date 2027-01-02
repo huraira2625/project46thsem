@@ -26,6 +26,7 @@
     </div>
   </section>
   {% endif %}
+  {% if account_role == "Library member" %}
   <section class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
     <div class="border-b border-slate-100 px-6 py-5 sm:px-8">
       <p class="text-xs font-bold uppercase tracking-widest text-emerald-800">Borrowing activity</p>
@@ -57,5 +58,6 @@
       {% endfor %}
     </div>
   </section>
+  {% endif %}
 </div>
 {% endblock %}
