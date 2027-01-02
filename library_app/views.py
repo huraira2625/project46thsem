@@ -688,7 +688,7 @@ def transactions(request):
         overdue_loans = conn.execute(
             """SELECT t.id, t.due_date, b.title, m.name, m.email,
                       (CURRENT_DATE - t.due_date) AS days_overdue,
-                      u.id AS user_id, r.id AS restriction_id
+                      u.id AS user_id, r.id AS restriction_id, r.staff_note
                FROM transactions t
                JOIN books b ON b.id=t.book_id
                JOIN members m ON m.id=t.member_id
