@@ -61,11 +61,11 @@ class Migration(migrations.Migration):
         migrations.RunSQL(
             sql="""
                 CREATE OR REPLACE FUNCTION library_app_reject_audit_mutation()
-                RETURNS trigger AS $
+                RETURNS trigger AS $func$
                 BEGIN
                     RAISE EXCEPTION 'Library audit events are append-only';
                 END;
-                $ LANGUAGE plpgsql;
+                $func$ LANGUAGE plpgsql;
 
                 CREATE TRIGGER library_audit_events_append_only
                 BEFORE UPDATE OR DELETE ON library_app_libraryauditevent
