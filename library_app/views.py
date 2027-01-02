@@ -13,7 +13,7 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.urls import reverse
 from allauth.account.models import EmailAddress
-from library_app.models import StaffProfile, StaffInvitation
+from library_app.models import StaffProfile, StaffInvitation, MemberBorrowingRestriction, LibraryAuditEvent
 from library_app.security.nid import encrypt_nid, decrypt_nid
 from datetime import timedelta
 from functools import wraps
@@ -168,7 +168,21 @@ def books(request):
 @login_required
 @require_http_methods(["POST"])
 def request_book(request, book_id):
-    """Create a pending borrowing request for the signed-in member."""
+    """Create a pending borrowing request for an eligible, verified member."""
+    if is_library_staff(request.user):
+        messages.error(request, "Staff accounts cannot submit member borrowing requests.")
+        return redirect("books")
+    if not EmailAddress.objects.filter(user=request.user, verified=True).exists():
+        messages.error(request, "Please verify your email address before requesting a book.")
+        return redirect("books")
+    if MemberBorrowingRestriction.objects.filter(
+        user=request.user, resolved_at__isnull=True
+    ).exists():
+        messages.error(
+            request,
+            "Your borrowing is temporarily restricted. Please contact the library about the outstanding loan.",
+        )
+        return redirect("books")
     try:
         with db() as conn:
             with conn.transaction():
