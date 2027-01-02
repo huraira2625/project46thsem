@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · Gawsia Public Library{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl">
+  <div class="mb-7">
+    <p class="text-xs font-bold uppercase tracking-widest text-teal-800">Accountability & transparency</p>
+    <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ page_title }}</h1>
+    {% if is_superadmin_view %}
+      <p class="mt-2 text-sm text-slate-500">Operational events across member, librarian, and superadmin accounts. Sensitive credentials and private identity values are never displayed.</p>
+    {% elif is_staff_view %}
+      <p class="mt-2 text-sm text-slate-500">Your own activity and member activity relevant to borrowing operations.</p>
+    {% else %}
+      <p class="mt-2 text-sm text-slate-500">A record of activity associated with your library account.</p>
+    {% endif %}
+  </div>
+  <section class="surface overflow-hidden">
+    <div class="divide-y divide-slate-100">
+      {% for event in events %}
+      <article class="px-5 py-5 sm:px-7">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div class="min-w-0">
+            <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ event.category|title }}</span>
+            <h2 class="mt-2 font-semibold text-slate-900">{{ event.description }}</h2>
+            {% if is_superadmin_view and event.subject %}
+              <p class="mt-1 text-xs text-slate-500">Affected account: {{ event.subject.email|default:event.subject.username }}</p>
+            {% elif is_staff_view and event.subject %}
+              <p class="mt-1 text-xs text-slate-500">Member account: {{ event.subject.email|default:event.subject.username }}</p>
+            {% endif %}
+            {% if is_superadmin_view and event.actor %}
+              <p class="mt-1 text-xs text-slate-500">Performed by: {{ event.actor.email|default:event.actor.username }}</p>
+            {% endif %}
+          </div>
+          <time class="shrink-0 text-xs text-slate-500">{{ event.created_at|date:"M j, Y · g:i A" }}</time>
+        </div>
+      </article>
+      {% empty %}
+      <div class="px-6 py-14 text-center">
+        <p class="font-semibold text-slate-800">No activity recorded yet</p>
+        <p class="mt-1 text-sm text-slate-500">Relevant account and library actions will appear here as they occur.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
