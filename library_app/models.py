@@ -73,6 +73,8 @@ class MemberBorrowingRestriction(models.Model):
     transaction_id = models.BigIntegerField(blank=True, null=True)
     reason = models.CharField(max_length=500)
     staff_note = models.TextField(blank=True)
+    dispute_note = models.TextField(blank=True)
+    disputed_at = models.DateTimeField(blank=True, null=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
