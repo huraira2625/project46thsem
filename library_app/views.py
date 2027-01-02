@@ -414,18 +414,20 @@ def my_account(request):
         role = "Librarian"
     else:
         role = "Library member"
-    with db() as conn:
-        borrowing_activity = conn.execute(
-            """SELECT br.id, br.status AS request_status, br.requested_at,
-                      b.title, t.borrow_date, t.due_date, t.return_date,
-                      t.status AS loan_status
-               FROM borrow_requests br
-               JOIN books b ON b.id=br.book_id
-               LEFT JOIN transactions t ON t.id=br.transaction_id
-               WHERE br.user_id=%s
-               ORDER BY br.requested_at DESC""",
-            (user.id,),
-        ).fetchall()
+    borrowing_activity = []
+    if role == "Library member":
+        with db() as conn:
+            borrowing_activity = conn.execute(
+                """SELECT br.id, br.status AS request_status, br.requested_at,
+                          b.title, t.borrow_date, t.due_date, t.return_date,
+                          t.status AS loan_status
+                   FROM borrow_requests br
+                   JOIN books b ON b.id=br.book_id
+                   LEFT JOIN transactions t ON t.id=br.transaction_id
+                   WHERE br.user_id=%s
+                   ORDER BY br.requested_at DESC""",
+                (user.id,),
+            ).fetchall()
     staff_profile = StaffProfile.objects.filter(user=user).first()
     return render(request, "my_account.html", {
         "account_role": role,
