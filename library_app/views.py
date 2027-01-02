@@ -11,6 +11,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 from allauth.account.models import EmailAddress
 from library_app.models import StaffProfile, StaffInvitation, MemberBorrowingRestriction, LibraryAuditEvent
@@ -828,3 +829,24 @@ def staff_profile_detail(request, profile_id):
         "national_id": decrypt_nid(profile.national_id_encrypted),
     })
 
+@login_required
+def activity_log(request):
+    """Role-scoped operational activity: members see themselves, staff see work activity, superadmins see all."""
+    events = LibraryAuditEvent.objects.select_related("actor", "subject")
+    if is_superadmin(request.user):
+        page_title = "Audit & Activity"
+    elif is_library_staff(request.user):
+        events = events.filter(
+            Q(actor=request.user)
+            | Q(category__in=("borrowing", "member_restriction"), subject__isnull=False)
+        )
+        page_title = "Member Activity"
+    else:
+        events = events.filter(Q(actor=request.user) | Q(subject=request.user))
+        page_title = "My Activity"
+    return render(request, "activity_log.html", {
+        "events": events[:250],
+        "page_title": page_title,
+        "is_superadmin_view": is_superadmin(request.user),
+        "is_staff_view": is_library_staff(request.user),
+    })
