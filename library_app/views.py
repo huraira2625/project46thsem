@@ -188,6 +188,19 @@ def request_book(request, book_id):
     try:
         with db() as conn:
             with conn.transaction():
+                restricted = conn.execute(
+                    """SELECT EXISTS(
+                        SELECT 1 FROM library_app_memberborrowingrestriction
+                        WHERE user_id=%s AND resolved_at IS NULL
+                    ) AS restricted""",
+                    (request.user.id,),
+                ).fetchone()["restricted"]
+                if restricted:
+                    messages.error(
+                        request,
+                        "Your borrowing is temporarily restricted. Please contact the library about the outstanding loan.",
+                    )
+                    return redirect("books")
                 book = conn.execute(
                     "SELECT id, title, available_copies FROM books WHERE id=%s FOR UPDATE",
                     (book_id,),
@@ -472,6 +485,10 @@ def transactions(request):
                         ).fetchone()
                         if not borrowing_request:
                             messages.error(request, "That request is no longer pending.")
+                        elif MemberBorrowingRestriction.objects.filter(
+                            user_id=borrowing_request["user_id"], resolved_at__isnull=True
+                        ).exists():
+                            messages.error(request, "This member has an active borrowing restriction. Resolve it before approving another loan.")
                         else:
                             book = conn.execute(
                                 "SELECT id, available_copies FROM books WHERE id=%s FOR UPDATE",
@@ -567,8 +584,15 @@ def transactions(request):
                         else:
                             book = conn.execute("SELECT available_copies FROM books WHERE id=%s FOR UPDATE", (book_id,)).fetchone()
                             member = conn.execute("SELECT id, email FROM members WHERE id=%s", (member_id,)).fetchone()
+                            member_user = get_user_model().objects.filter(
+                                email__iexact=member["email"]
+                            ).first() if member else None
                             if not book or not member:
                                 messages.error(request, "The selected book or member could not be found.")
+                            elif member_user and MemberBorrowingRestriction.objects.filter(
+                                user=member_user, resolved_at__isnull=True
+                            ).exists():
+                                messages.error(request, "This member has an active borrowing restriction. Resolve it before issuing another book.")
                             elif book["available_copies"] < 1:
                                 messages.error(request, "That book is currently out of stock.")
                             else:
