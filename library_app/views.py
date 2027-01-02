@@ -253,9 +253,15 @@ def members(request):
                 messages.error(request, "That member account cannot be changed here.")
                 return redirect("members")
             if action == "disable_account":
-                disable_reason = request.POST.get("reason", "").strip()
-                if len(disable_reason) < 5 or len(disable_reason) > 500:
-                    messages.error(request, "Enter a clear reason (5–500 characters) before disabling an account.")
+                disable_reason = request.POST.get("reason", "")
+                allowed_disable_reasons = {
+                    "repeated_overdue": "repeated overdue loans",
+                    "policy_violation": "library policy violation",
+                    "account_misuse": "misuse of the library account",
+                    "other": "other documented reason",
+                }
+                if disable_reason not in allowed_disable_reasons:
+                    messages.error(request, "Choose a valid reason before disabling an account.")
                     return redirect("members")
                 if not member_user.is_active:
                     messages.info(request, "This member account is already disabled.")
@@ -268,7 +274,7 @@ def members(request):
                             subject=member_user,
                             category="account_access",
                             action="member_account_disabled",
-                            description=f"A superadmin disabled a member account: {disable_reason}",
+                            description=f"A superadmin disabled a member account (reason: {allowed_disable_reasons[disable_reason]}).",
                             object_type="user",
                             object_id=member_user.pk,
                         )
@@ -423,7 +429,7 @@ def transactions(request):
                         subject=restriction.user,
                         category="member_restriction",
                         action="borrowing_restriction_overridden",
-                        description=f"A superadmin overrode a borrowing restriction: {resolution_note}",
+                        description="A superadmin overrode a borrowing restriction after review.",
                         object_type="borrowing_restriction",
                         object_id=restriction.pk,
                     )
